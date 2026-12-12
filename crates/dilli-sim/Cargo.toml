@@ -1,0 +1,9 @@
+[package]
+name = "dilli-sim"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Deterministic, offline life simulation for Dilli"
+
+[lib]
+path = "src/lib.rs"
