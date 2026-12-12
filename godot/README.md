@@ -47,14 +47,15 @@ change rewards, access or saved progress. [Tree bake and provenance](TREE_ASSETS
 
 ## Native rendering checkpoint
 
-![Connaught Place B Block arcade rendered natively in Godot Forward+](../docs/screenshots/connaught-place-b-block.webp)
+![The mapped Connaught Place arcade, with procedural shop displays and the optional mission prompt](../docs/screenshots/connaught-place-ring.webp)
 
-This earlier frame is a real native render, not a reference photograph. The
-colonnade is modeled to fit public footprints. Unknown building heights,
+Native Forward+ capture of the Godot build. The original displays are set
+dressing, not reproductions of real stores. [Mapped tree checkpoint](../docs/screenshots/connaught-place-trees.webp) shows a tree mesh at its OpenStreetMap position. [Earlier B Block capture](../docs/screenshots/connaught-place-b-block.webp).
+
+The colonnade is modeled to fit public footprints. Unknown building heights,
 unsurveyed façade details, park openings and the Gate 1 approach have fitted
 dimensions. Compatibility fallback can test movement but doesn't prove Forward+
-lighting. The fallback street is explicitly marked as an unmapped material test. Original
-procedural window displays are set dressing, not reproductions of real stores.
+lighting. The fallback street is explicitly marked as an unmapped material test.
 
 ## Check the walk and progression
 
