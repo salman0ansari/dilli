@@ -18,7 +18,9 @@ The initial excerpt is not all of Delhi, and does not yet contain every multipol
 
 **© OpenStreetMap contributors.** The separately supplied vector excerpt and derived map data are available under the [Open Data Commons Open Database License](https://www.openstreetmap.org/copyright). See `data/connaught-place/README.md` for the snapshot and reproduction steps. App and model-code licensing is separate. Do not retrieve or repackage tile imagery or any Google Streets or Rockstar assets as textures.
 
-The first rendering test uses a separate fixed, purpose-built street rather than pretending to display the mapped district before geometry is ready. Godot is the new renderer prototype; the previous native Dilli remains the playable fallback.
+The extended vector snapshot adds the A Block footprint and Central Park's mapped boundary and paths. The fitted park-fence crossings and the Gate 1 exterior marker denote the scope of the game recreation, not access conditions or the geometry of the metro station. [Frontage evidence](../crates/dilli-streets/fitted-frontages.md) distinguishes named arcs and visually supported but unnamed frontage sections. Other buildings stay unattributed.
+
+The fallback material-test street is not a mapped neighborhood. The separate Godot build provides exploration and these fictional landmark missions; the older native game still owns simulation and economy saves.
 
 ### Physically based materials
 

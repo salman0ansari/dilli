@@ -3,12 +3,18 @@ extends Node3D
 ## authority for economy and save files; this runner only verifies visual and
 ## walking fidelity. It does not use any account, network, or other service.
 
+const MissionWalk = preload("res://mission_walk.gd")
+const Shopfront = preload("res://shaders/shopfront.gdshader")
+
+var missions: Node3D
+var mapped_data: Dictionary = {}
 var camera: Camera3D
 var walker: CharacterBody3D
 var captured: bool = false
 var pitch: float = 0.0
 var scene_name: String = "MATERIAL TEST — not a mapped Delhi block"
 var surfaces: Dictionary = {}
+var display_glass := ShaderMaterial.new()
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -23,8 +29,11 @@ func _ready() -> void:
 			remap_surfaces(exposed)
 			var data_value = JSON.parse_string(FileAccess.get_file_as_string("res://assets/connaught-place.json"))
 			if data_value is Dictionary:
+				mapped_data = data_value
 				bind_exterior(data_value)
 				scene_name = "CONNAUGHT PLACE / B BLOCK"
+				if data_value.get("anchors") is Dictionary:
+					scene_name = "CONNAUGHT PLACE / PUBLIC EXTERIOR"
 				var start := Vector3(float(data_value.camera[0]), 0.035, float(data_value.camera[2]))
 				start_walker(start)
 				var seek := Vector3(float(data_value.target[0]), float(data_value.target[1]), float(data_value.target[2]))
@@ -42,12 +51,16 @@ func _ready() -> void:
 		build_fallback_street()
 		start_walker(Vector3(42.8, 0.08, 55.25))
 
-	show_credit()
+	var hud := show_credit()
+	if not mapped_data.is_empty():
+		missions = MissionWalk.new()
+		add_child(missions)
+		missions.attach(mapped_data, walker, hud)
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 	print("DILLI_RENDER_READY")
 
-func show_credit() -> void:
+func show_credit() -> CanvasLayer:
 	var hud := CanvasLayer.new()
 	var label := Label.new()
 	label.position = Vector2(14, 14)
@@ -61,6 +74,7 @@ func show_credit() -> void:
 		label.text += " / © OpenStreetMap contributors"
 	hud.add_child(label)
 	add_child(hud)
+	return hud
 
 func light_street() -> void:
 	var env := Environment.new()
@@ -119,6 +133,7 @@ func material(tint: Color, roughness: float, asset: String = "", repeat_scale: f
 	return out
 
 func make_materials() -> void:
+	display_glass.shader = Shopfront
 	surfaces.asphalt = material(Color(0.70,0.70,0.70), 0.93, "asphalt", 0.21)
 	surfaces.plaster = material(Color(0.93,0.78,0.60), 0.83, "plaster", 0.65)
 	surfaces.plaster_teal = material(Color(0.55,0.67,0.64), 0.83, "plaster", 0.60)
@@ -229,6 +244,9 @@ func remap_surfaces(node: Node) -> void:
 			var id: String = existing.resource_name.to_lower()
 			if id == "signage":
 				continue
+			if id == "display_glass":
+				node.set_surface_override_material(i, display_glass)
+				continue
 			var override: BaseMaterial3D
 			if surfaces.has(id):
 				override = surfaces[id].duplicate()
@@ -243,28 +261,29 @@ func remap_surfaces(node: Node) -> void:
 	for child in node.get_children():
 		remap_surfaces(child)
 
+func fence_segment(q: Array, r: Array, height: float, width: float) -> void:
+	if q.size() < 2 or r.size() < 2:
+		return
+	var a := Vector2(float(q[0]), float(q[1]))
+	var b := Vector2(float(r[0]), float(r[1]))
+	var length := a.distance_to(b)
+	if length < 0.08:
+		return
+	var body := StaticBody3D.new()
+	var panel := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(length + 0.03, height, width)
+	panel.shape = shape
+	body.position = Vector3((a.x + b.x) * 0.5, height * 0.5, (a.y + b.y) * 0.5)
+	body.rotation.y = atan2(a.y - b.y, b.x - a.x)
+	body.add_child(panel)
+	add_child(body)
+
 func building_ring(points: Array) -> void:
 	if points.size() < 3:
 		return
 	for i in points.size():
-		var q: Array = points[i]
-		var r: Array = points[(i+1)%points.size()]
-		if q.size() < 2 or r.size() < 2:
-			continue
-		var a := Vector2(float(q[0]), float(q[1]))
-		var b := Vector2(float(r[0]), float(r[1]))
-		var length := a.distance_to(b)
-		if length < 0.08:
-			continue
-		var body := StaticBody3D.new()
-		var panel := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = Vector3(length+0.03, 3.6, 0.18)
-		panel.shape = shape
-		body.position = Vector3((a.x+b.x)*0.5,1.8,(a.y+b.y)*0.5)
-		body.rotation.y = atan2(a.y-b.y, b.x-a.x)
-		body.add_child(panel)
-		add_child(body)
+		fence_segment(points[i], points[(i+1)%points.size()], 3.6, 0.18)
 
 func bind_exterior(data: Dictionary) -> void:
 	for building in data.get("buildings",[]):
@@ -280,6 +299,9 @@ func bind_exterior(data: Dictionary) -> void:
 		var d: float = float(obstacle[3])-z
 		if w > 0.05 and d > 0.05:
 			hull(Vector3(x+w*0.5,1.65,z+d*0.5),Vector3(w,3.3,d))
+	for edge in data.get("barriers", []):
+		if edge is Array and edge.size() == 2:
+			fence_segment(edge[0], edge[1], 1.4, 0.14)
 	var bounds: Array = data.get("bounds",[])
 	if bounds.size() == 4:
 		var low_x: float = float(bounds[0])
@@ -324,7 +346,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		walker.rotation.y -= event.relative.x * 0.0024
 		pitch = clampf(pitch-event.relative.y*0.0022, -1.32, 1.32)
 		camera.rotation.x = pitch
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_E and missions != null:
+			missions.interact()
+		if event.keycode != KEY_ESCAPE:
+			return
 		if captured:
 			captured = false
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -348,4 +374,12 @@ func _physics_process(delta: float) -> void:
 	walker.velocity.x = direction.x*speed
 	walker.velocity.z = direction.z*speed
 	walker.velocity.y -= 18.0*delta
+	move_player()
+
+func move_player() -> void:
+	var before := walker.global_position
 	walker.move_and_slide()
+	if missions != null:
+		if not missions.allow_walk(before, walker.global_position):
+			walker.global_position = Vector3(before.x, walker.global_position.y, before.z)
+		missions.present()

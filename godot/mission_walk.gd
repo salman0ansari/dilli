@@ -1,0 +1,247 @@
+extends Node3D
+## Optional mapped quests. The local Rust bridge owns transitions and saves;
+## this host only binds mapped areas and checks the player's physical position.
+
+const STORY_RADIUS := 2.35
+const STARTER := "b-block"
+const PARK := "central-park"
+const METRO := "rajiv-chowk"
+const PROFILE := "user://dilli-progression-v1.txt"
+const TITLES := {PARK: "Central Park", METRO: "Rajiv Chowk Gate 1 exterior"}
+const PREREQUISITES := {PARK: "Noor’s lost sketchbook", METRO: "Prints for the park"}
+
+var zones: Dictionary = {}
+var stops: Dictionary = {}
+var availability := "starter"
+var state: Dictionary = {}
+var notice := ""
+var bridge_issue := ""
+var gate_notice := ""
+var walker: CharacterBody3D
+var status_label: Label
+var marker: Label3D
+var gate_beacon: Label3D
+var executable_path := ""
+
+func attach(data: Dictionary, player: CharacterBody3D, hud: CanvasLayer) -> void:
+	walker = player
+	for entry in data.get("parks", []):
+		if entry is Dictionary and entry.get("id") == "way/164675825":
+			_store_zone(PARK, entry.get("outer"))
+	var approaches: Variant = data.get("approaches")
+	var metro_approach: Dictionary = {}
+	if approaches is Dictionary and approaches.get(METRO) is Dictionary:
+		metro_approach = approaches[METRO]
+		_store_zone(METRO, metro_approach.get("outer"))
+	var map_stops: Variant = data.get("anchors")
+	if map_stops is Dictionary:
+		for key in ["b-block.arcade", "b-block.west-walk", "central-park.path"]:
+			var anchor: Variant = map_stops.get(key)
+			var location := _point(anchor.get("at")) if anchor is Dictionary else Vector2(INF, INF)
+			if location.is_finite():
+				stops[key] = location
+	# A geometry-only build still locks authored areas. It must not offer a
+	# job whose hand-in, reward or starting point is absent.
+	if zones.has(PARK) and stops.size() == 3 and _zone_at(stops["central-park.path"]) == PARK:
+		availability = "park"
+		var metro_hint := _point(metro_approach.get("at"))
+		if metro_hint.is_finite() and _zone_at(metro_hint) == METRO:
+			availability = "all"
+			gate_beacon = Label3D.new()
+			gate_beacon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			gate_beacon.position = Vector3(metro_hint.x, 2.05, metro_hint.y)
+			gate_beacon.pixel_size = 0.004
+			gate_beacon.font_size = 38
+			gate_beacon.outline_size = 9
+			gate_beacon.modulate = Color(0.87, 0.93, 0.80)
+			add_child(gate_beacon)
+	if zones.is_empty():
+		return
+	var filename := "dilli-missions.exe" if OS.get_name() == "Windows" else "dilli-missions"
+	executable_path = ProjectSettings.globalize_path("res://bin/" + filename)
+	_make_labels(hud)
+	var response := _call_bridge("status")
+	if not response.is_empty():
+		state = response
+	present()
+
+func _point(value: Variant) -> Vector2:
+	if value is Array and value.size() == 2:
+		if (value[0] is int or value[0] is float) and (value[1] is int or value[1] is float):
+			var point := Vector2(value[0], value[1])
+			if point.is_finite() and absf(point.x) < 10000.0 and absf(point.y) < 10000.0:
+				return point
+	return Vector2(INF, INF)
+
+func _store_zone(id: String, raw: Variant) -> void:
+	if raw is not Array or raw.size() < 3 or raw.size() > 1024:
+		return
+	var polygon := PackedVector2Array()
+	for raw_point: Variant in raw:
+		var point := _point(raw_point)
+		if not point.is_finite():
+			return
+		polygon.append(point)
+	zones[id] = polygon
+
+func _zone_at(position: Vector2) -> String:
+	for key: String in zones:
+		if Geometry2D.is_point_in_polygon(position, zones[key]):
+			return key
+	return STARTER
+
+func _is_open(area: String) -> bool:
+	return area == STARTER or state.get("access", {}).get(area, "disabled") == "unlocked"
+
+func allow_walk(from: Vector3, to: Vector3) -> bool:
+	var origin := Vector2(from.x, from.z)
+	var destination := Vector2(to.x, to.z)
+	if origin.is_equal_approx(destination):
+		gate_notice = ""
+		return true
+	for key: String in zones:
+		if _is_open(key):
+			continue
+		var polygon: PackedVector2Array = zones[key]
+		if Geometry2D.is_point_in_polygon(origin, polygon):
+			# Defensive exit. Loading cannot strand a player inside an area
+			# on a profile where this geometry is disabled or newly locked.
+			continue
+		var hit := Geometry2D.is_point_in_polygon(destination, polygon)
+		if not hit:
+			# Check the segment so a thin/concave boundary cannot be crossed
+			# between endpoints. The path is short (one CharacterBody tick).
+			for index in polygon.size():
+				var crossing: Variant = Geometry2D.segment_intersects_segment(
+					origin, destination, polygon[index], polygon[(index + 1) % polygon.size()])
+				if crossing != null:
+					hit = true
+					break
+		if hit:
+			gate_notice = "%s unlocks after %s." % [TITLES[key], PREREQUISITES[key]]
+			return false
+	gate_notice = ""
+	return true
+
+func _position() -> Vector2:
+	return Vector2(walker.global_position.x, walker.global_position.z)
+
+func _bearing(vector: Vector2) -> String:
+	var degrees := rad_to_deg(atan2(vector.x, -vector.y))
+	var sectors := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+	return sectors[posmod(roundi(degrees / 45.0), sectors.size())]
+
+func _current_stop() -> String:
+	var nearest := STORY_RADIUS
+	var actual := ""
+	for key: String in stops:
+		var distance := _position().distance_to(stops[key])
+		if distance <= nearest:
+			nearest = distance
+			actual = key
+	return actual
+
+func interact() -> void:
+	if status_label == null:
+		return
+	var next: Variant = state.get("next")
+	if next is not Dictionary:
+		return
+	var actual := _current_stop()
+	if actual != next.get("stop"):
+		notice = "Move closer to the marked meeting point."
+		present()
+		return
+	notice = ""
+	var response := _call_bridge("act", [state.snapshot, next.command, actual])
+	if response.is_empty():
+		# Never guess whether another window or a stale action won. Only an
+		# authoritative re-read can change active state or unlock access.
+		var failure := bridge_issue
+		response = _call_bridge("status")
+		if not response.is_empty():
+			state = response
+		bridge_issue = failure
+	else:
+		state = response
+		var unlocked: Variant = state.get("unlocked")
+		if unlocked is String and TITLES.has(unlocked):
+			notice = "%s unlocked. Come back anytime." % TITLES[unlocked]
+	present()
+
+func _call_bridge(mode: String, tail: Array = []) -> Dictionary:
+	if not FileAccess.file_exists(executable_path):
+		bridge_issue = "Mission helper is not installed. B Block is still open."
+		return {}
+	var args := PackedStringArray([mode, ProjectSettings.globalize_path(PROFILE), availability])
+	for parameter: Variant in tail:
+		args.append(str(parameter))
+	var output: Array = []
+	var result := OS.execute(executable_path, args, output)
+	var value: Variant = JSON.parse_string(str(output[0])) if not output.is_empty() else null
+	if result != 0 or value is not Dictionary or value.get("version") != 1:
+		bridge_issue = "Mission progress could not be loaded or saved."
+		return {}
+	var access: Variant = value.get("access")
+	if value.get("snapshot") is not String or access is not Dictionary:
+		bridge_issue = "Mission progress returned an invalid response."
+		return {}
+	for key in [STARTER, PARK, METRO]:
+		if access.get(key) not in ["disabled", "locked", "unlocked"]:
+			bridge_issue = "Mission progress returned an invalid response."
+			return {}
+	bridge_issue = ""
+	return value
+
+func _make_labels(hud: CanvasLayer) -> void:
+	status_label = Label.new()
+	status_label.position = Vector2(14, 43)
+	status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status_label.add_theme_font_size_override("font_size", 17)
+	status_label.add_theme_color_override("font_color", Color(0.98, 0.97, 0.94))
+	status_label.add_theme_color_override("font_shadow_color", Color(0.03, 0.03, 0.03, 0.95))
+	status_label.add_theme_constant_override("shadow_offset_x", 1)
+	status_label.add_theme_constant_override("shadow_offset_y", 2)
+	hud.add_child(status_label)
+	marker = Label3D.new()
+	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	marker.pixel_size = 0.005
+	marker.font_size = 34
+	marker.outline_size = 8
+	marker.modulate = Color(0.96, 0.88, 0.66)
+	marker.visible = false
+	add_child(marker)
+
+func present() -> void:
+	if status_label == null:
+		return
+	var next: Variant = state.get("next")
+	var lines := PackedStringArray()
+	if gate_notice != "":
+		lines.append(gate_notice)
+	marker.visible = false
+	if gate_beacon != null:
+		var metro_at := Vector2(gate_beacon.position.x, gate_beacon.position.z)
+		gate_beacon.visible = _position().distance_to(metro_at) <= 45.0
+		gate_beacon.text = "राजीव चौक / RAJIV CHOWK\nGATE 1 · EXTERIOR" if _is_open(METRO) else "राजीव चौक / RAJIV CHOWK\nGATE 1 · LOCKED"
+	if bridge_issue != "":
+		lines.append(bridge_issue)
+	elif next is Dictionary and stops.has(next.get("stop")):
+		var actual: Vector2 = stops[next.stop]
+		var offset := actual - _position()
+		var distance := offset.length()
+		var compass := _bearing(offset)
+		if distance <= STORY_RADIUS:
+			lines.append("E · " + str(next.prompt))
+		elif state.get("active") is String:
+			lines.append("%s · %d m %s" % [next.prompt, roundi(distance), compass])
+		else:
+			lines.append("Optional · %s · %d m %s" % [next.mission, roundi(distance), compass])
+		marker.position = Vector3(actual.x, 2.25, actual.y)
+		marker.text = "E · TALK" if distance <= STORY_RADIUS else "◆"
+		marker.visible = distance <= 70.0
+	else:
+		marker.visible = false
+	if notice != "":
+		lines.append(notice)
+	status_label.text = "\n".join(lines)

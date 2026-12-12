@@ -1,29 +1,64 @@
-# Godot rendering prototype
+# Dilli · Connaught Place
 
-This native project tests a physically based scene, real metric scale and first-person walking. It is not yet the default Dilli gameplay executable. Existing Rust save/economy, missions and Metro remain in the playable main game.
+A native Godot build for mapped public exteriors and optional missions. The
+existing Rust game remains the default executable for its separate simulation,
+economy and save system. No existing game saves are modified by Godot.
 
-1. Get [Godot 4.7.2](https://github.com/godotengine/godot-builds/releases/tag/4.7.2-stable) or a compatible later patch from the official release.
-2. Run `python3 -B scripts/prepare_materials.py` once from the repository checkout for the pinned generic CC0 maps.
-3. Build the actual mapped B Block exterior from the local, attributed vector data. This writes a GLB and a separate collision/provenance manifest:
-   
+1. Get [Godot 4.7.2](https://github.com/godotengine/godot-builds/releases/tag/4.7.2-stable) from the official release.
+2. Run `python3 -B scripts/prepare_materials.py` once for the pinned generic CC0 textures.
+3. From the repository root, export the expanded map and install the local
+   mission helper into the Godot project:
+
    ```sh
-   cargo run --locked -p dilli-streets --example export -- data/connaught-place/excerpt.json godot/assets/connaught-place.glb
+   cargo run --locked -p dilli-streets --example export -- data/connaught-place/ring-excerpt.json godot/assets/connaught-place.glb
+   cargo build --locked -p dilli-progression --bin dilli-missions
+   mkdir -p godot/bin
+   cp target/debug/dilli-missions godot/bin/
+   godot --headless --path godot --editor --import
+   godot --path godot --rendering-method forward_plus
    ```
 
-4. Open this Godot project and run the scene; or run:
+   On Windows, copy `target/debug/dilli-missions.exe` to `godot/bin/` instead.
+   The GLB and its paired JSON manifest are generated together, not downloaded.
+   The offline renderer works without the helper, but it won't offer missions or
+   let you into gated areas. The original `excerpt.json` still makes a smaller
+   B Block render-only checkpoint.
 
-```sh
-godot --headless --path godot --editor --import --quit
-godot --path godot --rendering-method forward_plus
-```
+**Controls:** WASD walks, Shift runs, arrows look, click captures the mouse,
+E interacts at a marked meeting point, and Esc releases the mouse or quits.
 
-WASD walks, Shift runs, arrows look, click captures the mouse, and Esc releases the mouse or quits. Forward+ is the intended visual renderer. Compatibility fallback can test movement but does not prove the same shadows and postprocessing. The fallback scene is explicitly marked as a material test. The mapped scene uses the real road and footprint data, with B Block’s fitted colonnade, approximate unknown building heights, and visible source credit. It is still an early public-exterior reconstruction, not complete Delhi.
+The B Block arcade is open right away. Solve Noor's sketchbook errand to
+open the Central Park recreation, then complete the prints delivery to unlock
+the fitted Rajiv Chowk Gate 1 **exterior approach**. Once unlocked, either
+place can be revisited without starting another mission. The game writes a
+separate progression record under Godot's local user data directory. These are
+fictional missions in a public-exterior reconstruction, not real access rules.
+There are no station stairs, platforms or private interiors.
 
 ## Native rendering checkpoint
 
 ![Connaught Place B Block arcade rendered natively in Godot Forward+](../docs/screenshots/connaught-place-b-block.webp)
 
-This is a real frame from the mapped prototype, not a reference photograph. The colonnade is modeled to fit public footprints. Walking and turning were independently verified with Godot's Compatibility renderer on a software graphics device; Forward+ was verified for the displayed render.
+This earlier frame is a real native render, not a reference photograph. The
+colonnade is modeled to fit public footprints. Unknown building heights,
+unsurveyed façade details, park openings and the Gate 1 approach have fitted
+dimensions. Compatibility fallback can test movement but doesn't prove Forward+
+lighting. The fallback street is explicitly marked as an unmapped material test. Original
+procedural window displays are set dressing, not reproductions of real stores.
+
+## Check the walk and progression
+
+Use an **empty disposable Godot user-data profile**; the test refuses to write
+into an existing mission save. On Linux:
+
+```sh
+qa="$(mktemp -d)"
+XDG_DATA_HOME="$qa/data" XDG_CONFIG_HOME="$qa/config" XDG_CACHE_HOME="$qa/cache" \
+  godot --headless --path godot --fixed-fps 240 --script res://tests/mission_route.gd
+```
+
+The test walks the exported streets with the normal CharacterBody collisions,
+checks both gates, interacts through the game input handler, and reloads the saved
+state. It should end with `DILLI_TEST_MAPPED_MISSION_ROUTE_OK`.
 
 [Maps, material rights, and accuracy limits](../docs/real-world-source.md)
-
