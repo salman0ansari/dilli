@@ -1,0 +1,8 @@
+[out:json][timeout:24][maxsize:24000000][bbox:28.6288,77.2117,28.6358,77.2241];
+(
+  way["building"];
+  relation["building"];
+  way["natural"="tree_row"];
+  node["natural"="tree"];
+);
+out geom;

@@ -13,3 +13,24 @@ python3 -B scripts/project_osm_excerpt.py path/to/overpass-response.json data/co
 ```
 
 The script does not overwrite a snapshot. Refresh only when intentionally refining the map. This directory is licensed separately from code. It contains no Google data, third-party raster tiles, private interiors, or Rockstar assets.
+
+## Extended ring sample
+
+`ring-excerpt.json` merges the surface excerpt above with a separate bounded
+building and tree response (OSM base time 2026-12-12T23:19:34Z). It includes
+243 building outlines, 59 mapped tree positions, 175 roads, 269 paths, 20
+public landmark nodes and 5 parks. A Block's named OSM relation has a closed
+outer polygon and three interior holes. Unnamed shapes are not assigned block
+letters. Other colonnades, facade heights and plant species still need
+independent references. A mapped tree position is not an image or species
+identification.
+
+Use the preserved `ring-buildings.overpass` query once for the second
+response, then run:
+
+```sh
+python3 -B scripts/append_osm_structure.py data/connaught-place/excerpt.json \
+  path/to/building-and-tree-overpass.json data/connaught-place/ring-excerpt.json
+```
+
+Both datasets remain **© OpenStreetMap contributors** under ODbL.
