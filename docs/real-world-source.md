@@ -20,6 +20,8 @@ The initial excerpt is not all of Delhi, and does not yet contain every multipol
 
 The extended vector snapshot adds the A Block footprint and Central Park's mapped boundary and paths. The fitted park-fence crossings and the Gate 1 exterior marker denote the scope of the game recreation, not access conditions or the geometry of the metro station. [Frontage evidence](../crates/dilli-streets/fitted-frontages.md) distinguishes named arcs and visually supported but unnamed frontage sections. Other buildings stay unattributed.
 
+Existing mapped tree points are retained; the mesh, canopy and species are modeled. An optional illustrative mode adds separately labeled inferred tree sites, without treating them as measured.
+
 The fallback material-test street is not a mapped neighborhood. The separate Godot build provides exploration and these fictional landmark missions; the older native game still owns simulation and economy saves.
 
 ### Physically based materials

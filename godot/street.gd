@@ -5,6 +5,7 @@ extends Node3D
 
 const MissionWalk = preload("res://mission_walk.gd")
 const Shopfront = preload("res://shaders/shopfront.gdshader")
+const StreetTrees = preload("res://trees.gd")
 
 var missions: Node3D
 var mapped_data: Dictionary = {}
@@ -16,6 +17,7 @@ var scene_name: String = "MATERIAL TEST — not a mapped Delhi block"
 var surfaces: Dictionary = {}
 var mapped_surfaces: Dictionary = {}
 var display_glass := ShaderMaterial.new()
+var estimated_landscaping := false
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -35,6 +37,7 @@ func _ready() -> void:
 				scene_name = "CONNAUGHT PLACE / B BLOCK"
 				if data_value.get("anchors") is Dictionary:
 					scene_name = "CONNAUGHT PLACE / PUBLIC EXTERIOR"
+				bind_trees(data_value)
 				var start := Vector3(float(data_value.camera[0]), 0.035, float(data_value.camera[2]))
 				start_walker(start)
 				var seek := Vector3(float(data_value.target[0]), float(data_value.target[1]), float(data_value.target[2]))
@@ -73,6 +76,8 @@ func show_credit() -> CanvasLayer:
 	label.text = scene_name
 	if scene_name.begins_with("CONNAUGHT"):
 		label.text += " / © OpenStreetMap contributors"
+		if estimated_landscaping:
+			label.text += " / illustrative planting"
 	hud.add_child(label)
 	add_child(hud)
 	return hud
@@ -337,6 +342,32 @@ func bind_exterior(data: Dictionary) -> void:
 			hull(Vector3(side,1.0,zz),Vector3(0.14,2.0,high_z-low_z))
 		for side: float in [low_z,high_z]:
 			hull(Vector3(xx,1.0,side),Vector3(high_x-low_x,2.0,0.14))
+
+func bind_trees(data: Dictionary) -> void:
+	if not data.get("tree_sites") is Array or data.tree_sites.is_empty():
+		return
+	var directory := "res://assets/trees"
+	for asset in ["bark_albedo.png", "bark_normal.png", "foliage.png"]:
+		var path: String = directory.path_join(asset)
+		if not ResourceLoader.exists(path) and not FileAccess.file_exists(path):
+			return
+	var add_estimates := OS.get_cmdline_user_args().has("--estimated-landscaping")
+	var grove := StreetTrees.add_to(self, data, add_estimates, directory)
+	if grove == null:
+		return
+	estimated_landscaping = grove.get_meta("estimated_count", 0) > 0
+	var trunks: PackedVector3Array = grove.get_meta("trunk_disks", PackedVector3Array())
+	for disk in trunks:
+		var trunk := StaticBody3D.new()
+		var collider := CollisionShape3D.new()
+		var shape := CylinderShape3D.new()
+		shape.radius = disk.z
+		shape.height = 1.8
+		collider.shape = shape
+		trunk.position = Vector3(disk.x, 0.9, disk.y)
+		trunk.add_child(collider)
+		add_child(trunk)
+	print("DILLI_RENDER_TREES ", grove.get_meta("mapped_count", 0), " mapped, ", grove.get_meta("estimated_count", 0), " estimated")
 
 func start_walker(at: Vector3) -> void:
 	walker = CharacterBody3D.new()

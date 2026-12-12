@@ -14,6 +14,7 @@ economy and save system. No existing game saves are modified by Godot.
 
    ```sh
    cargo run --release --locked -p dilli-materials --example bake -- godot/assets/generated 1024 3
+   cargo run --release --locked -p dilli-materials --example bake_trees -- godot/assets/trees
    cargo run --locked -p dilli-streets --example export -- data/connaught-place/ring-excerpt.json godot/assets/connaught-place.glb
    cargo build --locked -p dilli-progression --bin dilli-missions
    mkdir -p godot/bin
@@ -38,6 +39,11 @@ place can be revisited without starting another mission. The game writes a
 separate progression record under Godot's local user data directory. These are
 fictional missions in a public-exterior reconstruction, not real access rules.
 There are no station stairs, platforms or private interiors.
+
+Tree positions default to mapped OpenStreetMap points; meshes, species and
+dimensions are illustrative. To enable separately labeled inferred landscaping,
+append `-- --estimated-landscaping` to the Godot launch command. It does not
+change rewards, access or saved progress. [Tree bake and provenance](TREE_ASSETS.md).
 
 ## Native rendering checkpoint
 
