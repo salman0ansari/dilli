@@ -1,7 +1,8 @@
-//! A fictional East Delhi neighbourhood, generated entirely from a seed.
+//! Two fictional Delhi neighbourhoods connected by the Metro, generated from one seed.
 //!
-//! Grid coordinates increase east (+x) and south (+y). Movement is cardinal,
-//! independent of the camera projection. POIs are **outside** their buildings:
+//! Grid coordinates increase east (+x) and south (+y). Routes use cardinal
+//! tiles; continuous walking maps south to +z, with +y reserved for elevation.
+//! POIs are **outside** their buildings:
 //! a player can stand at a door without ever walking through a roof.
 //!
 //! ```
@@ -16,12 +17,41 @@
 #![forbid(unsafe_code)]
 
 mod generation;
+mod ground;
+
+pub use ground::{GroundPos, PLAYER_RADIUS, TILE_SIZE};
 
 use std::collections::VecDeque;
 
 pub const WIDTH: u16 = 40;
 pub const HEIGHT: u16 = 32;
 const AREA: usize = WIDTH as usize * HEIGHT as usize;
+
+/// A save identifies a neighbourhood by this district and its **base** seed.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum District {
+    East,
+    RangrezBagh,
+}
+
+impl District {
+    /// The opposite end of the two-station line.
+    pub const fn other(self) -> Self {
+        match self {
+            Self::East => Self::RangrezBagh,
+            Self::RangrezBagh => Self::East,
+        }
+    }
+
+    /// A fixed domain tag gives the print quarter its own reproducible layout
+    /// stream. The original district uses the base seed without any mixing.
+    pub const fn layout_seed(self, base: u64) -> u64 {
+        match self {
+            Self::East => base,
+            Self::RangrezBagh => base ^ u64::from_be_bytes(*b"RANGREZ!"),
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Ord, PartialOrd)]
 pub struct Point {
@@ -95,16 +125,50 @@ impl Building {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct World {
     seed: u64,
+    district: District,
     tiles: [Tile; AREA],
     buildings: Vec<Building>,
     pois: [Poi; 4],
 }
 
 impl World {
+    /// Original starting district. Equivalent to `for_district(seed, District::East)`.
     pub fn generate(seed: u64) -> Self {
-        generation::generate(seed)
+        Self::for_district(seed, District::East)
     }
 
+    /// Restore a district from the base save seed, not its derived layout seed.
+    pub fn for_district(seed: u64, district: District) -> Self {
+        generation::generate(seed, district)
+    }
+
+    pub const fn district(&self) -> District {
+        self.district
+    }
+
+    /// From a station door, build the connected district and return its
+    /// station as the arrival point. Fares and time are the caller's concern;
+    /// the current world is never mutated, even if the player cannot pay.
+    ///
+    /// ```
+    /// use dilli_world::{District, PoiKind, World};
+    /// let east = World::generate(4500);
+    /// let station = east.poi(PoiKind::Metro);
+    /// let (bagh, at) = east.ride(station).unwrap();
+    /// assert_eq!(bagh.district(), District::RangrezBagh);
+    /// assert_eq!(bagh.poi_at(at), Some(PoiKind::Metro));
+    /// assert_eq!(bagh.ride(at), Some((east, station)));
+    /// ```
+    pub fn ride(&self, from: Point) -> Option<(Self, Point)> {
+        if self.poi_at(from) != Some(PoiKind::Metro) {
+            return None;
+        }
+        let destination = Self::for_district(self.seed, self.district.other());
+        let arrival = destination.poi(PoiKind::Metro);
+        Some((destination, arrival))
+    }
+
+    /// The same base seed on both sides of a Metro journey.
     pub const fn seed(&self) -> u64 {
         self.seed
     }
@@ -117,6 +181,7 @@ impl World {
         HEIGHT
     }
 
+    /// The local home door. Metro travel instead returns the arrival station.
     pub fn spawn(&self) -> Point {
         self.poi(PoiKind::Home)
     }
@@ -136,7 +201,7 @@ impl World {
         })
     }
 
-    /// Back to front by isometric depth of the far (+x,+y) corner.
+    /// Stable order by the sum of the far corner’s grid coordinates.
     pub fn buildings(&self) -> &[Building] {
         &self.buildings
     }

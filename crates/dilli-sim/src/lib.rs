@@ -1,4 +1,4 @@
-//! Dilli's offline, deterministic first-neighbourhood simulation.
+//! Dilli's offline, deterministic neighbourhood simulation.
 //!
 //! The host owns movement, location checks, rendering and disk I/O. In-game time
 //! advances only on successful actions. A preview runs the very same transition,
@@ -16,13 +16,32 @@
 //! assert_eq!(GameState::from_snapshot(&game.snapshot())?, game);
 //! # Ok::<(), dilli_sim::GameError>(())
 //! ```
+//!
+//! `Action::Work` remains the original kirana shift. At the Rangrez Bagh
+//! print shop, the client can instead choose [`Shift::PrintShop`]:
+//!
+//! ```
+//! use dilli_sim::{Action, GameState, Shift};
+//!
+//! let mut game = GameState::new(42);
+//! game.perform(Action::Talk)?; // 08:30
+//! game.perform(Action::Ride)?; // 09:00; the host changes district
+//! let offer = game.shift_offer(Shift::PrintShop);
+//! assert_eq!(offer.opens_in_minutes(game.minute), 0);
+//! let paid = game.perform_shift(Shift::PrintShop)?;
+//! assert_eq!(paid.cash_delta, offer.wage_rupees);
+//! assert_eq!(game.clock(), "13:00");
+//! # Ok::<(), dilli_sim::GameError>(())
+//! ```
 
 #![forbid(unsafe_code)]
 
 mod model;
 mod save;
+mod shifts;
 
 pub use model::{Action, Event, Favour, Forecast, GameError, Job, Outcome};
+pub use shifts::{PrintRole, Shift, ShiftOffer, PRINT_SHIFT_MINUTES, PRINT_TRAINING_SHIFTS};
 
 pub const MINUTES_PER_DAY: u32 = 24 * 60;
 pub const START_MINUTE: u32 = 8 * 60;
@@ -50,7 +69,7 @@ pub struct GameState {
     pub hunger: u8,
     /// 0 = exhausted, 100 = rested.
     pub energy: u8,
-    /// Completed shifts. Promotions at 3 and 10 shifts.
+    /// Completed shifts across both employers. Promotions are workplace-specific.
     pub career_progress: u32,
     /// Rupees owed for unpaid nights. Rent accrues at midnight, never by cash auto-debit.
     pub rent_due_rupees: i32,
@@ -60,6 +79,7 @@ pub struct GameState {
     last_talk_day: u32,
     last_kitchen_day: u32,
     carrying_stock: bool,
+    print_shifts: u32,
 }
 
 impl GameState {
@@ -76,7 +96,13 @@ impl GameState {
             last_talk_day: 0,
             last_kitchen_day: 0,
             carrying_stock: false,
+            print_shifts: 0,
         }
+    }
+
+    /// Allows the host to check that the simulation belongs to its saved world.
+    pub const fn seed(&self) -> u64 {
+        self.seed
     }
 
     /// Day numbering, unlike clock time, begins at 1.
@@ -100,8 +126,9 @@ impl GameState {
         18 + (self.day() - 1) / 365
     }
 
+    /// Kirana rank, independent of print shop training.
     pub const fn job(&self) -> Job {
-        Job::for_shifts(self.career_progress)
+        Job::for_shifts(self.shift_count(Shift::Kirana))
     }
 
     pub fn today(&self) -> Forecast {
@@ -134,31 +161,33 @@ impl GameState {
         20 - 5 * i32::from(self.friendship >= SHARED_FARE)
     }
 
-    /// Pay for a shift starting now, even when the shop is not open.
+    /// Posted kirana pay, even when the shop is not open.
     pub fn wage_rupees(&self) -> i32 {
-        self.job().wage_rupees()
-            + 20 * i32::from(self.today() == Forecast::MarketRush)
-            + 10 * i32::from(self.friendship >= REFERRAL)
-            + 40 * i32::from(self.carrying_stock)
+        self.shift_wage_rupees(Shift::Kirana)
     }
 
     /// Simulate the action without reserving a resource or consuming a daily event.
     pub fn preview(&self, action: Action) -> Result<Outcome, GameError> {
-        self.transition(action).map(|(_, outcome)| outcome)
+        self.transition(action, Shift::Kirana)
+            .map(|(_, outcome)| outcome)
     }
 
     /// Stage and validate the entire action before replacing the live session.
     pub fn perform(&mut self, action: Action) -> Result<Outcome, GameError> {
-        let (next, outcome) = self.transition(action)?;
+        self.commit(action, Shift::Kirana)
+    }
+
+    fn commit(&mut self, action: Action, shift: Shift) -> Result<Outcome, GameError> {
+        let (next, outcome) = self.transition(action, shift)?;
         *self = next;
         Ok(outcome)
     }
 
-    fn transition(&self, action: Action) -> Result<(Self, Outcome), GameError> {
+    fn transition(&self, action: Action, shift: Shift) -> Result<(Self, Outcome), GameError> {
         self.validate()?;
         let mut next = self.clone();
         let mut events = Vec::new();
-        let minutes = next.apply(action, &mut events)?;
+        let minutes = next.apply(action, shift, &mut events)?;
         next.minute = self
             .minute
             .checked_add(minutes)
@@ -212,7 +241,12 @@ impl GameState {
         self.energy = (i16::from(self.energy) + energy).clamp(0, 100) as u8;
     }
 
-    fn apply(&mut self, action: Action, events: &mut Vec<Event>) -> Result<u32, GameError> {
+    fn apply(
+        &mut self,
+        action: Action,
+        shift: Shift,
+        events: &mut Vec<Event>,
+    ) -> Result<u32, GameError> {
         match action {
             Action::Eat => {
                 if self.hunger == 0 {
@@ -235,7 +269,7 @@ impl GameState {
                 events.push(Event::Slept { in_arrears });
                 Ok(8 * 60)
             }
-            Action::Work => self.work(events),
+            Action::Work => self.work(shift, events),
             Action::Ride => {
                 self.spend(self.ride_price_rupees())?;
                 events.push(Event::Ride {
@@ -290,32 +324,6 @@ impl GameState {
         }
     }
 
-    fn work(&mut self, events: &mut Vec<Event>) -> Result<u32, GameError> {
-        if !(START_MINUTE..=LAST_SHIFT_START).contains(&(self.minute % MINUTES_PER_DAY)) {
-            return Err(GameError::ShiftClosed);
-        }
-        if self.hunger > 100 - SHIFT_HUNGER {
-            return Err(GameError::TooHungry);
-        }
-        if self.energy < SHIFT_ENERGY {
-            return Err(GameError::TooTired);
-        }
-        let job = self.job();
-        let pay_rupees = self.wage_rupees();
-        self.cash_rupees = self
-            .cash_rupees
-            .checked_add(pay_rupees)
-            .ok_or(GameError::BalanceOverflow)?;
-        self.carrying_stock = false;
-        self.career_progress += 1;
-        self.needs(i16::from(SHIFT_HUNGER), -i16::from(SHIFT_ENERGY));
-        events.push(Event::Shift { job, pay_rupees });
-        if self.job() != job {
-            events.push(Event::Promotion(self.job()));
-        }
-        Ok(SHIFT_MINUTES)
-    }
-
     /// Check meter bounds and cross-field consistency. This is also called on
     /// loading a snapshot and on both sides of every transition.
     pub fn validate(&self) -> Result<(), GameError> {
@@ -323,14 +331,13 @@ impl GameState {
         let accrued = (self.day() - 1) as i32 * NIGHTLY_RENT_RUPEES;
         let minimum_chats = u32::from(self.friendship).div_ceil(u32::from(FRIENDSHIP_GAIN));
         // Use widened arithmetic here: even malformed saves must never overflow.
-        let minimum_elapsed = u64::from(self.career_progress) * u64::from(SHIFT_MINUTES)
+        let work_minutes = u64::from(self.shift_count(Shift::Kirana)) * u64::from(SHIFT_MINUTES)
+            + u64::from(self.print_shifts) * u64::from(PRINT_SHIFT_MINUTES);
+        let minimum_elapsed = work_minutes
             + u64::from(minimum_chats) * 30
             + u64::from(self.last_kitchen_day != 0) * 15
             + u64::from(self.carrying_stock) * 30;
         let local = self.minute % MINUTES_PER_DAY;
-        let shifts_per_day = (LAST_SHIFT_START - START_MINUTE) / SHIFT_MINUTES + 1;
-        let possible_shifts = (self.day() - 1) * shifts_per_day
-            + (local.saturating_sub(START_MINUTE) / SHIFT_MINUTES).min(shifts_per_day);
         if self.minute < START_MINUTE
             || self.minute % 15 != 0
             || self.cash_rupees < 0
@@ -345,7 +352,7 @@ impl GameState {
             || (self.friendship != 100 && self.friendship % FRIENDSHIP_GAIN != 0)
             || (self.last_talk_day == self.day() && local < 30)
             || (self.last_kitchen_day == self.day() && local < 15)
-            || self.career_progress > possible_shifts
+            || !self.work_history_fits()
             || u64::from(elapsed) < minimum_elapsed
         {
             return Err(GameError::InvalidState);

@@ -6,7 +6,8 @@ use std::fmt::Write;
 use std::str::FromStr;
 
 const MAGIC: &str = "dilli-sim";
-const VERSION: &str = "1";
+const V1: &str = "1";
+const V2: &str = "2";
 const MAX_BYTES: usize = 256;
 
 // FNV-1a detects accidental edits/truncation, not malicious modification.
@@ -26,11 +27,12 @@ fn decimal<T: FromStr>(field: Option<&str>) -> Result<T, GameError> {
 }
 
 impl GameState {
-    /// Canonical v1 save. All future simulation inputs, including the seed,
-    /// daily limits and pending market pickup, are included.
+    /// Keep the original v1 bytes until the first print shift. A v2 record
+    /// adds a single print count; all earlier field positions are unchanged.
     pub fn snapshot(&self) -> String {
+        let version = if self.print_shifts == 0 { V1 } else { V2 };
         let mut line = format!(
-            "{MAGIC}|{VERSION}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}",
+            "{MAGIC}|{version}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}",
             self.seed,
             self.minute,
             self.cash_rupees,
@@ -43,6 +45,9 @@ impl GameState {
             self.last_kitchen_day,
             u8::from(self.carrying_stock),
         );
+        if version == V2 {
+            write!(line, "|{}", self.print_shifts).expect("formatting into a String cannot fail");
+        }
         let tag = checksum(line.as_bytes());
         write!(line, "|{tag:016x}").expect("formatting into a String cannot fail");
         line
@@ -64,7 +69,7 @@ impl GameState {
             return Err(GameError::InvalidSnapshot);
         }
         let version = fields.next().ok_or(GameError::InvalidSnapshot)?;
-        if version != VERSION {
+        if !matches!(version, V1 | V2) {
             return Err(GameError::UnsupportedSnapshotVersion);
         }
         if tag.len() != 16 || format!("{:016x}", checksum(body.as_bytes())) != tag {
@@ -85,6 +90,15 @@ impl GameState {
                 Some("0") => false,
                 Some("1") => true,
                 _ => return Err(GameError::InvalidSnapshot),
+            },
+            print_shifts: if version == V2 {
+                let count = decimal(fields.next())?;
+                if count == 0 {
+                    return Err(GameError::InvalidSnapshot);
+                }
+                count
+            } else {
+                0
             },
         };
         if fields.next().is_some() {
@@ -134,5 +148,22 @@ mod tests {
         }
         assert!(GameState::from_snapshot(&record(&format!("{body}|0"))).is_err());
         assert!(GameState::from_snapshot(&record(&body[..body.len() - 2])).is_err());
+    }
+
+    #[test]
+    fn v2_requires_an_unambiguous_and_attainable_print_history() {
+        // Valid checksums do not bypass count, time and workplace constraints.
+        for body in [
+            "dilli-sim|2|42|780|610|64|47|1|0|15|1|0|1", // missing count
+            "dilli-sim|2|42|780|610|64|47|1|0|15|1|0|1|0", // v1 only
+            "dilli-sim|2|42|780|610|64|47|1|0|15|1|0|1|01",
+            "dilli-sim|2|42|780|610|64|47|1|0|15|1|0|1|4294967295",
+            "dilli-sim|2|42|780|610|64|47|0|0|15|1|0|1|1", // prints exceed total
+            "dilli-sim|2|42|765|610|64|47|1|0|0|0|0|0|1",  // before 13:00
+            "dilli-sim|2|42|1200|610|64|47|2|0|0|0|0|0|2", // two print shifts day 1
+            "dilli-sim|2|42|2640|610|64|47|7|0|0|0|0|0|2", // two print days fit six shifts
+        ] {
+            assert!(GameState::from_snapshot(&record(body)).is_err(), "{body}");
+        }
     }
 }

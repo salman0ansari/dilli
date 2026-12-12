@@ -1,4 +1,4 @@
-use dilli_world::{HEIGHT, PoiKind, Point, Tile, WIDTH, World};
+use dilli_world::{District, HEIGHT, PoiKind, Point, Tile, WIDTH, World};
 use std::collections::VecDeque;
 
 const AREA: usize = (WIDTH * HEIGHT) as usize;
@@ -10,32 +10,42 @@ fn seeds() -> impl Iterator<Item = u64> {
         1 << 32,
         1 << 63,
         0x1234_5678_9abc_def0,
+        u64::from_be_bytes(*b"RANGREZ!"),
         u64::MAX - 1,
         u64::MAX,
     ])
+}
+
+fn cities() -> impl Iterator<Item = World> {
+    seeds().flat_map(|seed| {
+        [District::East, District::RangrezBagh].map(|d| World::for_district(seed, d))
+    })
 }
 
 #[test]
 fn known_seeds_keep_their_layout() {
     // FNV-1a over the diagnostic pins both collision geometry and door
     // positions without depending on a platform or Rust's default hasher.
-    for (seed, expected) in [
-        (0, 0xf1ad_3e3c_c4d2_9952),
-        (42, 0x3709_1cec_f24d_69a1),
-        (2026, 0x8fe2_7478_c4d3_43e6),
-        (4_500, 0x7a1e_6d3f_5bc3_8555), // default save seed
-        (u64::MAX, 0x513f_0593_fe6d_32f7),
+    for (seed, east, bagh) in [
+        (0, 0xf1ad_3e3c_c4d2_9952, 0xf988_6dd9_038e_4171),
+        (42, 0x3709_1cec_f24d_69a1, 0x9a11_5643_d687_97ea),
+        (2026, 0x8fe2_7478_c4d3_43e6, 0xafb4_268a_86a4_199a),
+        (4_500, 0x7a1e_6d3f_5bc3_8555, 0xedbd_6908_cdc5_028f),
+        (u64::MAX, 0x513f_0593_fe6d_32f7, 0xff84_e60a_17c2_a565),
     ] {
-        let city = World::generate(seed);
-        assert_eq!(city.seed(), seed);
-        assert_eq!(city, World::generate(seed));
-        let map = city.ascii();
-        assert_eq!(map.lines().count(), city.height() as usize);
-        assert!(map.lines().all(|line| line.len() == city.width() as usize));
-        let hash = map.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, b| {
-            (hash ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
-        });
-        assert_eq!(hash, expected, "seed {seed}\n{map}");
+        for (district, expected) in [(District::East, east), (District::RangrezBagh, bagh)] {
+            let city = World::for_district(seed, district);
+            assert_eq!(city.seed(), seed);
+            assert_eq!(city.district(), district);
+            assert_eq!(city, World::for_district(seed, district));
+            let map = city.ascii();
+            assert_eq!(map.lines().count(), city.height() as usize);
+            assert!(map.lines().all(|line| line.len() == city.width() as usize));
+            let hash = map.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, b| {
+                (hash ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
+            });
+            assert_eq!(hash, expected, "{district:?} seed {seed}\n{map}");
+        }
     }
 }
 
@@ -73,8 +83,8 @@ fn index(p: Point) -> usize {
 
 #[test]
 fn buildings_cover_only_their_own_roof_tiles_in_painter_order() {
-    for seed in seeds() {
-        let city = World::generate(seed);
+    for city in cities() {
+        let seed = city.seed();
         let mut covered = [false; AREA];
         let mut previous = (0, 0, 0);
         for b in city.buildings() {
@@ -95,7 +105,11 @@ fn buildings_cover_only_their_own_roof_tiles_in_painter_order() {
                 }
             }
         }
-        assert!(covered.iter().filter(|&&yes| yes).count() > AREA / 2);
+        let minimum = match city.district() {
+            District::East => AREA / 2,
+            District::RangrezBagh => AREA * 2 / 5, // the garden takes more open space
+        };
+        assert!(covered.iter().filter(|&&yes| yes).count() > minimum);
         for (i, (p, tile)) in city.tiles().enumerate() {
             assert_eq!(i, index(p));
             assert_eq!(city.tile(p), Some(tile));
@@ -132,8 +146,8 @@ fn distances(city: &World) -> [u16; AREA] {
 
 #[test]
 fn no_islands_and_all_doors_have_shortest_walkable_routes() {
-    for seed in seeds() {
-        let city = World::generate(seed);
+    for city in cities() {
+        let seed = city.seed();
         let start = city.spawn();
         assert_eq!(start, city.poi(PoiKind::Home));
         let dist = distances(&city);
@@ -216,4 +230,75 @@ fn shortest_path_ties_are_resolved_north_before_east() {
     let a = Point::new(0, y + 1);
     let b = Point::new(1, y);
     assert_eq!(city.path(a, b), Some(vec![a, Point::new(0, y), b]));
+}
+
+#[test]
+fn only_the_station_connects_the_districts_and_round_trips_restore_the_map() {
+    for seed in seeds() {
+        let east = World::generate(seed);
+        assert_eq!(east, World::for_district(seed, District::East));
+        assert_eq!(District::East.layout_seed(seed), seed);
+        assert_ne!(District::RangrezBagh.layout_seed(seed), seed);
+        let station = east.poi(PoiKind::Metro);
+        let (bagh, destination) = east.ride(station).unwrap();
+        assert_eq!(bagh, World::for_district(seed, District::RangrezBagh));
+        assert_eq!(bagh.seed(), seed);
+        assert_eq!(bagh.poi_at(destination), Some(PoiKind::Metro));
+        assert_ne!(destination, bagh.spawn());
+        let (back, returned) = bagh.ride(destination).unwrap();
+        assert_eq!(returned, station);
+        assert_eq!(back, east);
+
+        for city in [&east, &bagh] {
+            let door = city.poi(PoiKind::Metro);
+            for (p, _) in city.tiles() {
+                if p != door {
+                    assert!(city.ride(p).is_none(), "boarded from {p:?}, seed {seed}");
+                }
+            }
+            assert!(city.ride(Point::new(u16::MAX, u16::MAX)).is_none());
+            for kind in PoiKind::ALL {
+                let stop = city.poi(kind);
+                assert!(city.path(door, stop).is_some());
+                assert!(city.path(stop, door).is_some());
+            }
+        }
+    }
+}
+
+#[test]
+fn rangrez_has_a_closed_ring_road_around_a_walkable_garden_crossing() {
+    for seed in seeds() {
+        let city = World::for_district(seed, District::RangrezBagh);
+        // Discover the ring from actual road tiles, not the layout generator.
+        let (mut west, mut east, mut north, mut south) = (WIDTH, 0, HEIGHT, 0);
+        for (p, tile) in city.tiles() {
+            if tile == Tile::Road {
+                west = west.min(p.x);
+                east = east.max(p.x);
+                north = north.min(p.y);
+                south = south.max(p.y);
+            }
+        }
+        assert!(0 < west && west < east && east < WIDTH - 1);
+        assert!(0 < north && north < south && south < HEIGHT - 1);
+        assert_eq!(city.poi(PoiKind::Job).y + 1, north);
+        assert_eq!(city.poi(PoiKind::Food).y + 2, south);
+        let mut garden_trees = 0;
+        for (p, tile) in city.tiles() {
+            let outer = (west..=east).contains(&p.x) && (north..=south).contains(&p.y);
+            let inner =
+                (west + 2..=east - 2).contains(&p.x) && (north + 2..=south - 2).contains(&p.y);
+            assert_eq!(tile == Tile::Road, outer && !inner, "{p:?} seed {seed}");
+            let across = p.y == HEIGHT / 2 || p.y + 1 == HEIGHT / 2;
+            let along = p.x == WIDTH / 2 || p.x + 1 == WIDTH / 2;
+            if inner && (across || along) {
+                assert_eq!(tile, Tile::Lane);
+            }
+            if inner && (west + 8..=east - 8).contains(&p.x) && tile == Tile::Tree {
+                garden_trees += 1;
+            }
+        }
+        assert_eq!(garden_trees, 8);
+    }
 }

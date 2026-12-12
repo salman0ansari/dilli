@@ -7,5 +7,5 @@ rust-version.workspace = true
 [dependencies]
 dilli-sim = { path = "../dilli-sim" }
 dilli-world = { path = "../dilli-world" }
-dilli-pixels = { path = "../dilli-pixels" }
+dilli-lowpoly = { path = "../dilli-lowpoly" }
 macroquad = { version = "=0.4.16", default-features = false }

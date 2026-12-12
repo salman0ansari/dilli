@@ -4,21 +4,19 @@
 
 **₹500. A room in East Delhi. What next?**
 
-An offline, isometric Delhi life simulator. The world and pixel art are generated in Rust.
+An offline, low-poly 3D Delhi life simulator in Rust. Streets, buildings, and props are generated in code.
 
 </div>
 
-## First playable: East Delhi
+## Walk anywhere in the first two neighbourhoods
 
-Start your first morning in a rented room. Walk to the chai stall for food, work a kirana shift, and take the Metro. Time passes when you act; balance hunger, energy, wages and rent. The city block is fictional, not a street map.
+Explore East Delhi at street level. Find a meal, take a kirana shift, save enough for rent, or ride the Metro to learn a new trade in fictional Rangrez Bagh. Street geometry and wages are simulated; this is a Delhi-inspired game, not an exact city map.
 
-## Screenshots
+## 3D gameplay
 
-![East Delhi starting block in Dilli, with the route to the chai stall highlighted](docs/screenshots/east-delhi.webp)
+![East Delhi market lane in the native 3D game](docs/screenshots/3d-east-delhi.webp)
 
-[Chai stall after breakfast](docs/screenshots/chai-stall.webp) · [After the first kirana shift](docs/screenshots/kirana-shift.webp)
-
-Actual Linux gameplay at 1280×800. The game generates all of the art in code.
+[See the Rangrez Bagh print lane](docs/screenshots/3d-rangrez-bagh.webp). Both images were captured from the running Linux game at 1280×800.
 
 ## Run
 
@@ -30,15 +28,19 @@ cargo run --locked -p dilli
 
 | Key | Action |
 | --- | --- |
-| WASD or arrows | Walk a tile; hold to repeat |
-| E | Use the place you are standing on |
-| R | Pay rent at home |
-| T | Talk at a place |
-| 1 / 2 / 3 / 4 | Highlight the route to home, food, work or Metro |
-| F5 | Save |
-| Esc | Save and quit |
+| WASD / Shift | Walk / run |
+| Click / Tab | Capture / release the mouse |
+| Arrows | Look without a mouse |
+| E | Use a doorway, food stall, job or Metro station |
+| T / R | Talk at a named place / pay rent at home |
+| 1–4 / M | Set a route / open the city map |
+| Space | Wait for an hour |
+| F5 / Esc | Save / save and quit |
 
-The default save is under your user data directory in `dilli/neighbourhood.save`. Set `DILLI_SAVE` to use a separate save file. No API keys, accounts, downloads at runtime, or browser are required.
+The original tile-based save opens at the centre of the same doorway or street tile. The 3D build saves exact ground position and district. Set `DILLI_SAVE` to keep a separate playthrough. No accounts, data feeds, asset downloads at runtime, or browser are required.
 
-**Status:** First playable development build. Not a stable release.
+## Original pixel prototype
 
+The [first playable screenshots](docs/screenshots/east-delhi.webp) are from the original 2D prototype. They are kept as development history, not illustrations of the current 3D build.
+
+**Status:** Development build. Not a stable release.

@@ -1,4 +1,4 @@
-use dilli_sim::{Action, Event, Forecast, GameError, GameState, MINUTES_PER_DAY};
+use dilli_sim::{Action, Event, Forecast, GameError, GameState, Shift, MINUTES_PER_DAY};
 
 #[test]
 fn v1_save_and_forecasts_match_known_fixtures() {
@@ -12,7 +12,7 @@ fn v1_save_and_forecasts_match_known_fixtures() {
         );
     }
     assert_eq!(
-        GameState::from_snapshot(&v1.replacen("|1|", "|2|", 1)),
+        GameState::from_snapshot(&v1.replacen("|1|", "|3|", 1)),
         Err(GameError::UnsupportedSnapshotVersion)
     );
     for forecast in [
@@ -85,7 +85,7 @@ fn failed_transitions_do_not_consume_effects_or_modify_corrupt_state() {
 
 #[test]
 fn mixed_action_replay_is_identical_across_reload_and_preview() {
-    let mut accepted = [false; Action::ALL.len()];
+    let mut accepted = [false; Action::ALL.len() + 1];
     let mut rejected = 0;
     for seed in 0..64u64 {
         let mut a = GameState::new(seed);
@@ -94,19 +94,26 @@ fn mixed_action_replay_is_identical_across_reload_and_preview() {
         for tick in 0..512 {
             // Independent test input stream, not the simulation's weather generator.
             counter = counter.wrapping_mul(6364136223846793005).wrapping_add(1);
-            let index = (counter >> 32) as usize % Action::ALL.len();
-            let action = Action::ALL[index];
+            let index = (counter >> 32) as usize % accepted.len();
+            let choice = Action::ALL.get(index).copied();
             let before = a.clone();
-            let preview = a.preview(action);
+            let preview = match choice {
+                Some(action) => a.preview(action),
+                None => a.preview_shift(Shift::PrintShop),
+            };
             assert_eq!(a, before);
-            let result = a.perform(action);
+            let play = |game: &mut GameState| match choice {
+                Some(action) => game.perform(action),
+                None => game.perform_shift(Shift::PrintShop),
+            };
+            let result = play(&mut a);
             assert_eq!(result, preview, "seed={seed}, step={tick}");
-            assert_eq!(result, b.perform(action));
+            assert_eq!(result, play(&mut b));
             assert_eq!(a, b);
             match result {
                 Ok(out) => {
                     accepted[index] = true;
-                    assert_eq!(out.action, action);
+                    assert_eq!(out.action, choice.unwrap_or(Action::Work));
                     assert_eq!(out.minutes, a.minute - before.minute);
                     assert!(out.minutes > 0 && out.minutes < MINUTES_PER_DAY);
                     assert_eq!(out.cash_delta, a.cash_rupees - before.cash_rupees);
@@ -135,11 +142,16 @@ fn mixed_action_replay_is_identical_across_reload_and_preview() {
                 }
                 Err(e) => {
                     rejected += 1;
+                    assert_ne!(e, GameError::InvalidState);
                     assert_eq!(a, before);
                     assert!(!e.to_string().is_empty());
                 }
             }
             a.validate().unwrap();
+            assert_eq!(
+                a.shift_count(Shift::Kirana) + a.shift_count(Shift::PrintShop),
+                a.career_progress
+            );
             assert!(a.energy <= 100 && a.hunger <= 100 && a.friendship <= 100);
             assert!(a.cash_rupees >= 0 && a.rent_due_rupees >= 0);
             if tick % 7 == 0 {
