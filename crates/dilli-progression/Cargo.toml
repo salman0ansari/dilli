@@ -1,0 +1,6 @@
+[package]
+name = "dilli-progression"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+description = "Offline mission and public-area unlock ledger for DILLI"
