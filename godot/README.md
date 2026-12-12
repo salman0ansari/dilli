@@ -19,4 +19,11 @@ godot --path godot --rendering-method forward_plus
 
 WASD walks, Shift runs, arrows look, click captures the mouse, and Esc releases the mouse or quits. Forward+ is the intended visual renderer. Compatibility fallback can test movement but does not prove the same shadows and postprocessing. The fallback scene is explicitly marked as a material test. The mapped scene uses the real road and footprint data, with B Block’s fitted colonnade, approximate unknown building heights, and visible source credit. It is still an early public-exterior reconstruction, not complete Delhi.
 
+## Native rendering checkpoint
+
+![Connaught Place B Block arcade rendered natively in Godot Forward+](../docs/screenshots/connaught-place-b-block.webp)
+
+This is a real frame from the mapped prototype, not a reference photograph. The colonnade is modeled to fit public footprints. Walking and turning were independently verified with Godot's Compatibility renderer on a software graphics device; Forward+ was verified for the displayed render.
+
 [Maps, material rights, and accuracy limits](../docs/real-world-source.md)
+
