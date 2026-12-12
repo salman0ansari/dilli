@@ -170,3 +170,15 @@ pub(super) fn paving(b: &mut Builder, mat: Material, tint: u32, points: [V; 4]) 
         batch.indices.extend(indices.map(|i| start + i as u32));
     }
 }
+
+/// Distance to a finite segment, including repeated input vertices.
+pub(super) fn clearance(p: Point, a: Point, b: Point) -> f32 {
+    let u = v(p) - v(a);
+    let leg = v(b) - v(a);
+    let d = leg.0 * leg.0 + leg.2 * leg.2;
+    if d < 0.000_001 {
+        return u.length();
+    }
+    let t = ((u.0 * leg.0 + u.2 * leg.2) / d).clamp(0., 1.);
+    (u - leg * t).length()
+}

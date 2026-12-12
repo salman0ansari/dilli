@@ -5,10 +5,13 @@
 //! The caller supplies map geometry; no network or renderer is needed.
 #![forbid(unsafe_code)]
 
+mod arcade;
 mod architecture;
+mod evidence;
 pub mod export;
 mod geo;
 mod mesh;
+mod park;
 mod public_realm;
 
 use mesh::Builder;
@@ -31,6 +34,8 @@ pub enum Material {
     Steel,
     Aluminium,
     Glass,
+    DisplayGlass,
+    Water,
     Rubber,
     Fabric,
     Enamel,
@@ -39,7 +44,7 @@ pub enum Material {
 }
 
 impl Material {
-    const ALL: [Self; 16] = [
+    const ALL: [Self; 18] = [
         Self::Asphalt,
         Self::Brick,
         Self::Plaster,
@@ -51,6 +56,8 @@ impl Material {
         Self::Steel,
         Self::Aluminium,
         Self::Glass,
+        Self::DisplayGlass,
+        Self::Water,
         Self::Rubber,
         Self::Fabric,
         Self::Enamel,
@@ -71,6 +78,8 @@ impl Material {
             Self::Steel => "steel",
             Self::Aluminium => "aluminium",
             Self::Glass => "glass",
+            Self::DisplayGlass => "display_glass",
+            Self::Water => "water",
             Self::Rubber => "rubber",
             Self::Fabric => "fabric",
             Self::Enamel => "enamel",
@@ -85,7 +94,8 @@ impl Material {
             Self::Steel => (0.72, 0.40),
             Self::Aluminium => (0.84, 0.26),
             Self::Shutter => (0.28, 0.57),
-            Self::Glass => (0.32, 0.14),
+            Self::Glass | Self::DisplayGlass => (0.32, 0.14),
+            Self::Water => (0.01, 0.12),
             Self::Enamel => (0.10, 0.33),
             Self::Rubber => (0., 0.63),
             Self::Signage => (0., 0.58),
@@ -142,8 +152,10 @@ pub enum Kind {
 #[serde(rename_all = "snake_case")]
 pub enum Facade {
     #[default]
+    #[serde(alias = "unverified")]
     Unknown,
     Fitted,
+    #[serde(alias = "estimated_colonnade", alias = "fitted_colonnade")]
     Colonnade,
 }
 
@@ -218,12 +230,27 @@ struct Scene {
     b: Builder,
     center: Point,
     buildings: Vec<Value>,
+    parks: Vec<Value>,
+    barriers: Vec<[Point; 2]>,
+    paths: Vec<(String, Vec<Point>)>,
     landmarks: Vec<Value>,
+    anchors: BTreeMap<String, Value>,
+    gate_one: Option<Point>,
+    approaches: BTreeMap<String, Value>,
+    // Source nodes remain distinct from estimated tree dressing.
+    mapped_trees: Vec<(Point, String)>,
     trees: Vec<Point>,
     camera: Option<([f32; 3], [f32; 3])>,
 }
 
 impl Scene {
+    fn anchor(&mut self, key: &str, source: &Feature, point: Point, placement: &str) {
+        self.anchors.insert(
+            key.into(),
+            json!({"at":point,"source_id":source.id,"placement":placement}),
+        );
+    }
+
     fn render(&mut self, f: &Feature) -> Result<Value, String> {
         if let Some(reason) = f.hidden() {
             return Ok(json!({"status":"omitted","reason":reason}));
@@ -231,14 +258,14 @@ impl Scene {
         match f.kind {
             Kind::Building => architecture::building(self, f),
             Kind::Road | Kind::Path => public_realm::road(self, f),
-            Kind::Park | Kind::Water => public_realm::park(self, f),
+            Kind::Park | Kind::Water => park::draw(self, f),
             Kind::Landmark | Kind::Tree => {
                 if f.kind == Kind::Tree {
-                    self.trees.push(f.points[0]);
+                    self.mapped_trees.push((f.points[0], f.id.clone()));
                 } else {
                     self.landmarks
                         .push(json!({"id":f.id,"at":f.points[0],"name":f.tag("name"),
-                        "references":f.references,"asset":null,"geometry":"anchor_only"}));
+                        "category":f.tag("railway"),"references":f.references,"asset":null,"geometry":"anchor_only"}));
                 }
                 Ok(json!({"status":"anchor_only"}))
             }
@@ -261,7 +288,7 @@ impl Scene {
     }
 }
 
-/// Build surface geometry with measured footprints and explicit estimation flags.
+/// Build surface geometry with mapped footprints and explicit estimation flags.
 /// Raises an error for malformed coordinates or identity collisions.
 pub fn build(map: &DistrictMap) -> Result<Street, String> {
     if map.features.is_empty() || map.source.is_empty() || map.attribution.is_empty() {
@@ -329,7 +356,29 @@ pub fn build(map: &DistrictMap) -> Result<Street, String> {
         b: Builder::new(),
         center,
         buildings: Vec::new(),
+        parks: Vec::new(),
+        barriers: Vec::new(),
+        paths: map
+            .features
+            .iter()
+            .filter(|f| f.kind == Kind::Path && f.hidden().is_none())
+            .map(|f| (f.id.clone(), geo::line(&f.points)))
+            .collect(),
         landmarks: Vec::new(),
+        anchors: BTreeMap::new(),
+        gate_one: map
+            .features
+            .iter()
+            .find(|f| {
+                f.kind == Kind::Landmark
+                    && f.id == "node/928610585"
+                    && f.hidden().is_none()
+                    && f.tag("railway") == "subway_entrance"
+                    && f.tag("level") == "0"
+            })
+            .map(|f| f.points[0]),
+        approaches: BTreeMap::new(),
+        mapped_trees: Vec::new(),
         trees: Vec::new(),
         camera: None,
     };
@@ -353,11 +402,51 @@ pub fn build(map: &DistrictMap) -> Result<Street, String> {
         .filter(|m| !m.indices.is_empty())
         .collect();
     let materials: Vec<_> = batches.iter().map(|b| b.material.name()).collect();
+    let mut trees: Vec<_> = scene.mapped_trees.iter().map(|(p, _)| *p).collect();
+    let mut tree_sites: Vec<_> = scene
+        .mapped_trees
+        .iter()
+        .map(|(at, id)| json!({"at":at,"source_id":id,"placement":"mapped_point"}))
+        .collect();
+    for p in scene.trees {
+        // Generated decoration must not intrude on a path, a recessed walk,
+        // or another fixture. Never move an actual mapped tree to make room.
+        let crowded = scene.b.obstacles.iter().any(|&[x, z, u, w]| {
+            p[0] > x - 0.85 && p[0] < u + 0.85 && p[1] > z - 0.85 && p[1] < w + 0.85
+        }) || scene.paths.iter().any(|(_, path)| {
+            path.windows(2)
+                .any(|s| geo::clearance(p, s[0], s[1]) < 1.55)
+        }) || map
+            .features
+            .iter()
+            .filter(|f| f.kind == Kind::Building && f.hidden().is_none())
+            .any(|f| {
+                f.points
+                    .iter()
+                    .zip(f.points.iter().cycle().skip(1))
+                    .any(|(&a, &b)| geo::clearance(p, a, b) < 4.55)
+            });
+        if crowded {
+            continue;
+        }
+        if trees.iter().enumerate().any(|(i, q)| {
+            let keep_out = if i < scene.mapped_trees.len() {
+                10.
+            } else {
+                5.8
+            };
+            (geo::v(*q) - geo::v(p)).length() < keep_out
+        }) {
+            continue;
+        }
+        trees.push(p);
+        tree_sites.push(json!({"at":p,"placement":"estimated_landscaping"}));
+    }
     let manifest = json!({
         "schema":1,"name":map.name,"origin":map.origin,"source":map.source,"attribution":map.attribution,
         "units":"metres","axis":"X east, Y up, Z south","camera":camera,"target":target,
-        "bounds":bounds,"circle_center":center,"obstacles":scene.b.obstacles,"buildings":scene.buildings,
-        "materials":materials,"features":features,"landmarks":scene.landmarks,"trees":scene.trees,
+        "bounds":bounds,"circle_center":center,"obstacles":scene.b.obstacles,"buildings":scene.buildings,"parks":scene.parks,"barriers":scene.barriers,
+        "materials":materials,"features":features,"landmarks":scene.landmarks,"trees":trees,"tree_sites":tree_sites,"anchors":scene.anchors,"approaches":scene.approaches,
         "notes":"Mapped ground geometry; fitted arcade, widths, elevations, vegetation and decoration are estimates, not survey data."
     });
     Ok(Street {

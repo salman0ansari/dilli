@@ -1,6 +1,6 @@
 //! Public surfaces use the supplied polylines, not an invented street grid.
 use super::geo::{self, lateral, paving, v, xz};
-use super::mesh::{Dice, V};
+use super::mesh::V;
 use super::{Bounds, Feature, Kind, Material::*, Scene};
 use serde_json::{Value, json};
 
@@ -40,7 +40,52 @@ pub(super) fn road(scene: &mut Scene, f: &Feature) -> Result<Value, String> {
     if path.len() < 2 {
         return Err("degenerate centreline".into());
     }
+    if f.id == "way/80499787" && f.kind == Kind::Path {
+        let at = path[0];
+        let other = path[path.len() - 1];
+        let c = v(scene.center);
+        let inside = if (v(at) - c).length() < (v(other) - c).length() {
+            at
+        } else {
+            other
+        };
+        scene.anchor("central-park.path", f, inside, "mapped_path_endpoint");
+    }
     let (width, basis) = road_width(f);
+    // A playable strip of the public pavement only. The station, stairwell
+    // and even the last 1.35 metres before the entrance node are excluded.
+    // Require the matching surface node and a straight approach, not just an ID.
+    if f.kind == Kind::Path
+        && f.id == "way/1465628557"
+        && path.len() == 2
+        && let Some(at) = scene.gate_one
+        && let Some(&other) = path.iter().find(|&&p| p != at)
+        && path.contains(&at)
+    {
+        let line = v(at) - v(other);
+        if (5.0..10.0).contains(&line.length()) {
+            let along = line.unit();
+            let lateral = along.cross(V::Y) * (width * 0.5);
+            let start = v(other) + along * 0.45;
+            let end = v(at) - along * 1.35;
+            let polygon = [
+                start - lateral,
+                end - lateral,
+                end + lateral,
+                start + lateral,
+            ]
+            .map(xz);
+            scene.approaches.insert(
+                "rajiv-chowk".into(),
+                json!({
+                    "id":f.id, "gate":"node/928610585", "geometry":"surface_footway_subset",
+                    "outer":polygon, "holes":[], "centerline":[xz(start),xz(end)],
+                    "at":xz((start+end)*0.5), "width_m":width, "width_basis":basis,
+                    "placement":"estimated_playable_exterior", "station_modelled":false
+                }),
+            );
+        }
+    }
     let walk = f.kind == Kind::Path;
     let crossing = f.tag("footway") == "crossing";
     let mark = f.metres("lanes").unwrap_or(1.).round().clamp(1., 10.) as u32;
@@ -126,59 +171,4 @@ pub(super) fn road(scene: &mut Scene, f: &Feature) -> Result<Value, String> {
         json!({"status":"mapped","length_m":distance,"width_m":width,"width_basis":basis,
         "surface_class":f.tag("highway"),"furniture":"estimated"}),
     )
-}
-
-pub(super) fn park(scene: &mut Scene, f: &Feature) -> Result<Value, String> {
-    let ring = geo::ring(&f.points)?;
-    let mat = if f.kind == Kind::Park { Grass } else { Glass };
-    geo::surface(&mut scene.b, &ring, &f.holes, 0.012, mat, 0xfaf9f5)?;
-    if f.id == "way/164675825" {
-        let mut dice = Dice(164675825);
-        let mut distance = 0.0_f32;
-        for (p, q) in ring.iter().zip(ring.iter().cycle().skip(1)) {
-            let (a, c) = (v(*p), v(*q));
-            let dir = (c - a).unit();
-            let len = (c - a).length();
-            let center = (a + c) * 0.5;
-            // Separately named provisional dressing, not claimed as OSM trees.
-            if len > 1.8 && distance > 5. {
-                let inward = (v(scene.center) - center).unit();
-                scene.trees.push(xz(center + inward * dice.between(3., 7.)));
-                distance = 0.;
-            }
-            distance += len;
-            if len < 0.6 || (center - v(scene.center)).length() < 112.5 {
-                continue;
-            }
-            let normal = dir.cross(V::Y);
-            scene.b.prism(
-                Sandstone,
-                0xe8c0ad,
-                center + V::Y * 0.21,
-                V(len + 0.015, 0.42, 0.38),
-                normal,
-            );
-            for h in [0.49, 1.44] {
-                scene.b.prism(
-                    Steel,
-                    0x2e5149,
-                    center + V::Y * h,
-                    V(len + 0.01, 0.045, 0.055),
-                    normal,
-                );
-            }
-            let n = (len / 0.18).ceil() as u32;
-            for k in 0..n {
-                let at = a + dir * (len * k as f32 / n as f32);
-                scene.b.prism(
-                    Steel,
-                    0x254841,
-                    at + V::Y * 0.99,
-                    V(0.022, 1.14, 0.022),
-                    normal,
-                );
-            }
-        }
-    }
-    Ok(json!({"status":"mapped","area_m2":geo::area(&ring).abs(),"landscaping":"estimated"}))
 }
