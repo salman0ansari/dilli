@@ -24,5 +24,7 @@ The fallback material-test street is not a mapped neighborhood. The separate God
 
 ### Physically based materials
 
+The default mapped materials are [offline code-generated textures](../crates/dilli-materials/README.md), not depictions of actual stone or paint sampled at specific buildings. The fallback uses optional generic photographs:
+
 - [Road Damaged Clean](https://polyhaven.com/a/road_damaged_clean), [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall) and [Rough Plaster Brick](https://polyhaven.com/a/rough_plaster_brick) from Poly Haven, [CC0](https://polyhaven.com/license). These are generic tiling materials, not photographs of Delhi.
 - The pinned URL and SHA-256 for each image are in `godot/assets/surfaces/manifest.json`. Images can be prepared once before launching; the game does not fetch data at runtime.

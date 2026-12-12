@@ -5,11 +5,15 @@ existing Rust game remains the default executable for its separate simulation,
 economy and save system. No existing game saves are modified by Godot.
 
 1. Get [Godot 4.7.2](https://github.com/godotengine/godot-builds/releases/tag/4.7.2-stable) from the official release.
-2. Run `python3 -B scripts/prepare_materials.py` once for the pinned generic CC0 textures.
+2. Bake the original tileable surface maps with the command below. They are
+   generated locally from code, not sampled from photos or other games. The
+   older optional `python3 -B scripts/prepare_materials.py` prepares pinned
+   generic CC0 fallbacks if you want to use the material-test scene.
 3. From the repository root, export the expanded map and install the local
    mission helper into the Godot project:
 
    ```sh
+   cargo run --release --locked -p dilli-materials --example bake -- godot/assets/generated 1024 3
    cargo run --locked -p dilli-streets --example export -- data/connaught-place/ring-excerpt.json godot/assets/connaught-place.glb
    cargo build --locked -p dilli-progression --bin dilli-missions
    mkdir -p godot/bin

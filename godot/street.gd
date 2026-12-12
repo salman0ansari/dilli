@@ -14,6 +14,7 @@ var captured: bool = false
 var pitch: float = 0.0
 var scene_name: String = "MATERIAL TEST — not a mapped Delhi block"
 var surfaces: Dictionary = {}
+var mapped_surfaces: Dictionary = {}
 var display_glass := ShaderMaterial.new()
 var rng := RandomNumberGenerator.new()
 
@@ -132,6 +133,21 @@ func material(tint: Color, roughness: float, asset: String = "", repeat_scale: f
 		out.uv1_scale = Vector3.ONE * repeat_scale
 	return out
 
+func authored_texture(path: String, normal_map: bool = false) -> Texture2D:
+	var imported := load(path) as Texture2D
+	if imported == null:
+		return null
+	var image := imported.get_image()
+	if image == null or image.has_mipmaps():
+		return imported
+	if image.is_compressed() and image.decompress() != OK:
+		return imported
+	# Godot initially imports procedural PNGs without mips. Keep distant
+	# detail stable and renormalize average normals, not n-channel colors.
+	if image.generate_mipmaps(normal_map) != OK:
+		return imported
+	return ImageTexture.create_from_image(image)
+
 func make_materials() -> void:
 	display_glass.shader = Shopfront
 	surfaces.asphalt = material(Color(0.70,0.70,0.70), 0.93, "asphalt", 0.21)
@@ -146,16 +162,19 @@ func make_materials() -> void:
 	surfaces.paint = material(Color(0.73,0.66,0.52), 0.92)
 	surfaces.coral = material(Color(0.55,0.22,0.18), 0.81, "plaster", 0.81)
 	surfaces.foliage = material(Color(0.27,0.41,0.25), 0.93)
-	for key in ["pavers", "sandstone", "timber", "grass", "steel", "aluminium", "glass", "rubber", "fabric", "enamel"]:
+	for key in ["asphalt", "plaster", "brick", "shutter", "concrete", "pavers", "sandstone", "timber", "grass"]:
 		var prefix: String = "res://assets/generated/" + str(key)
 		if ResourceLoader.exists(prefix + "_albedo.png") and ResourceLoader.exists(prefix + "_orm.png"):
 			var baked := ORMMaterial3D.new()
-			baked.albedo_texture = load(prefix + "_albedo.png") as Texture2D
-			baked.orm_texture = load(prefix + "_orm.png") as Texture2D
+			baked.albedo_texture = authored_texture(prefix + "_albedo.png")
+			baked.orm_texture = authored_texture(prefix + "_orm.png")
+			baked.ao_enabled = true
+			baked.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			if ResourceLoader.exists(prefix + "_normal.png"):
 				baked.normal_enabled = true
-				baked.normal_texture = load(prefix + "_normal.png") as Texture2D
-			surfaces[key] = baked
+				baked.normal_texture = authored_texture(prefix + "_normal.png", true)
+			baked.vertex_color_use_as_albedo = true
+			mapped_surfaces[key] = baked
 
 func block(pos: Vector3, size: Vector3, m: Material, solid: bool = false) -> MeshInstance3D:
 	var visual := MeshInstance3D.new()
@@ -246,6 +265,9 @@ func remap_surfaces(node: Node) -> void:
 				continue
 			if id == "display_glass":
 				node.set_surface_override_material(i, display_glass)
+				continue
+			if mapped_surfaces.has(id):
+				node.set_surface_override_material(i, mapped_surfaces[id])
 				continue
 			var override: BaseMaterial3D
 			if surfaces.has(id):
