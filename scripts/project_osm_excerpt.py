@@ -12,7 +12,15 @@ AREA = (77.2117, 28.6288, 77.2217, 28.6356)
 ATTRIBUTION = "© OpenStreetMap contributors"
 PUBLIC = {"Central Park", "Connaught Place", "Rajiv Chowk", "Palika Bazaar"}
 ROAD = {"primary", "secondary", "tertiary", "unclassified", "residential", "service", "pedestrian", "footway"}
-TAGS = {"height", "building:levels", "building", "building:material", "highway", "surface", "width", "lanes", "leisure", "railway", "access", "footway", "location", "level", "layer", "tunnel", "bridge"}
+# Tuple order is part of the serialized snapshot. Unlike an unordered set,
+# it is stable across interpreters and PYTHONHASHSEED values. The building
+# and tree supplement imports the very same allow-list.
+TAGS = (
+    "height", "building:levels", "building", "building:material", "highway",
+    "surface", "width", "lanes", "leisure", "railway", "access", "footway",
+    "location", "level", "layer", "tunnel", "bridge", "service", "amenity",
+    "crossing", "crossing:markings",
+)
 
 
 def project(lon, lat):

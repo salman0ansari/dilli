@@ -34,3 +34,27 @@ python3 -B scripts/append_osm_structure.py data/connaught-place/excerpt.json \
 ```
 
 Both datasets remain **© OpenStreetMap contributors** under ODbL.
+
+## Surface tags, same source geometry
+
+The current deterministic projection retains four more optional source
+properties: `service`, `amenity`, `crossing` and `crossing:markings`. They are
+copied directly when present, never inferred from the game model. The
+extended snapshot has 11 parking aisles, 7 driveways, 12 amenity classifications
+and 19 crossings tagged as uncontrolled with markings. Neither a parking
+aisle nor a crossing establishes the exact number of spaces, shape of a
+kerb, lane widths, paint layout or tactile paving. An amenity type does not
+establish a building height. Those visual details, where used, are estimates.
+
+Both derivatives use the original responses, without new requests, map edits
+or timestamp changes. Rebuilding from identical input is byte-deterministic;
+the tag allow-list has a fixed serialization order. For reference, the
+original response SHA-256 digests are:
+
+- Base: `4f6e0feea3b7bfa4d51330592edd98880de467c6001efd8295d8b7384fc9c305`
+- Building/tree supplement: `bf2eadc219361a6d751e016515319e26a7a628a12c4024a89627449d38350976`
+
+Removing only the four new keys leaves each previous dataset structurally
+unchanged, including all feature IDs, points, holes, attribution and source
+times. Run `python3 -B scripts/verify_osm_snapshots.py` to check the
+committed derivatives without downloading the raw responses.
