@@ -1,0 +1,18 @@
+config_version=5
+
+[application]
+config/name="Dilli — Street Rendering"
+run/main_scene="res://street.tscn"
+boot_splash/show_image=false
+config/features=PackedStringArray("4.7", "Forward Plus")
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=800
+window/size/window_width_override=1280
+window/size/window_height_override=800
+
+[rendering]
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+textures/default_filters/use_nearest_mipmap_filter=false

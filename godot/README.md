@@ -1,0 +1,16 @@
+# Godot rendering prototype
+
+This native project tests a physically based scene, real metric scale and first-person walking. It is not yet the default Dilli gameplay executable. Existing Rust save/economy, missions and Metro remain in the playable main game.
+
+1. Get [Godot 4.7.2](https://github.com/godotengine/godot-builds/releases/tag/4.7.2-stable) or a compatible later patch from the official release.
+2. Run `python3 -B scripts/prepare_materials.py` once from the repository checkout for the pinned generic CC0 maps.
+3. Open this Godot project and run the scene; or run:
+
+```sh
+godot --headless --path godot --editor --import --quit
+godot --path godot --rendering-method forward_plus
+```
+
+WASD walks, Shift runs, arrows look, click captures the mouse, and Esc releases the mouse or quits. Forward+ is the intended visual renderer. Compatibility fallback can test movement but does not prove the same shadows and postprocessing. The fallback scene is marked as a material test; an actual mapped export will become the source of location geometry.
+
+[Maps, material rights, and accuracy limits](../docs/real-world-source.md)

@@ -1,0 +1,5 @@
+.godot/
+assets/surfaces/*.jpg
+assets/surfaces/road_damaged_clean.json
+assets/surfaces/painted_plaster_wall.json
+assets/surfaces/rough_plaster_brick.json

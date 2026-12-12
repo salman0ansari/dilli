@@ -1,0 +1,9 @@
+[out:json][timeout:24][maxsize:24000000][bbox:28.6288,77.2117,28.6356,77.2217];
+(
+  way["highway"~"^(primary|secondary|tertiary|unclassified|residential|service|pedestrian|footway)$"];
+  way["building"];
+  way["leisure"="park"];
+  node["railway"="subway_entrance"];
+  node["name"~"^(Connaught Place|Rajiv Chowk|Central Park|Palika Bazaar)$",i];
+);
+out geom;

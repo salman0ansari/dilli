@@ -1,0 +1,26 @@
+# Dilli's real-world locations
+
+## First mapped area: Connaught Place, New Delhi
+
+Start with the public exterior of Connaught Place and build a small district to a higher standard before expanding. The first reference is the B Block arc, with Inner Circle, Central Park and Rajiv Chowk as orientation. Delhi Tourism describes the [colonnaded buildings and circular layout](https://delhitourism.gov.in/dt/delhi_delicacies/connaught_place.html). The neighborhood is a real place, but a modeled facade is not a survey.
+
+Dilli remains one game. The starting area is free to explore; missions unlock more neighborhoods and landmarks. A player can freely return to any unlocked area without an active mission. A location's presence in public data does not imply its interior should be enterable.
+
+### Mapped, fitted, and unknown
+
+- **Mapped:** street paths and available exterior footprints from the recorded public OpenStreetMap excerpt. Keep stable feature IDs.
+- **Fitted:** storefront fronts, columns, steps, heights or roofs fitted to separately documented public references.
+- **Estimated or unknown:** features with unknown survey information and details that change over time. Do not present an estimated height, facade, shop or private interior as a measured fact.
+
+The initial excerpt is not all of Delhi, and does not yet contain every multipolygon or private/public access condition. Don't infer access merely from a road or footprint.
+
+### Attribution and source data
+
+**© OpenStreetMap contributors.** The separately supplied vector excerpt and derived map data are available under the [Open Data Commons Open Database License](https://www.openstreetmap.org/copyright). See `data/connaught-place/README.md` for the snapshot and reproduction steps. App and model-code licensing is separate. Do not retrieve or repackage tile imagery or any Google Streets or Rockstar assets as textures.
+
+The first rendering test uses a separate fixed, purpose-built street rather than pretending to display the mapped district before geometry is ready. Godot is the new renderer prototype; the previous native Dilli remains the playable fallback.
+
+### Physically based materials
+
+- [Road Damaged Clean](https://polyhaven.com/a/road_damaged_clean), [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall) and [Rough Plaster Brick](https://polyhaven.com/a/rough_plaster_brick) from Poly Haven, [CC0](https://polyhaven.com/license). These are generic tiling materials, not photographs of Delhi.
+- The pinned URL and SHA-256 for each image are in `godot/assets/surfaces/manifest.json`. Images can be prepared once before launching; the game does not fetch data at runtime.

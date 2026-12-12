@@ -1,0 +1,56 @@
+[
+  {
+    "file": "asphalt_albedo.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/road_damaged_clean/road_damaged_clean_diff_1k.jpg",
+    "sha256": "e765a6f1db7e93b8b726a614b560feee3d7538f47b7c36c8da92bfbd2bea00cb",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "asphalt_normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/road_damaged_clean/road_damaged_clean_nor_gl_1k.jpg",
+    "sha256": "b97503bc1f7869988d9e85fac3e828e09ee20ac17cffaa2a25a9a672d0ed1769",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "asphalt_rough.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/road_damaged_clean/road_damaged_clean_rough_1k.jpg",
+    "sha256": "a4c7f087220cf66f6e0653c2ad9932e9d3eabd4f565d4359d95b8f830a278631",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "plaster_albedo.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+    "sha256": "440310f05af089f2c93353167573403cbc3f805948203237b5d26431eeb9e19c",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "plaster_normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg",
+    "sha256": "8eb01647d126eb5341e2c325821ad48c8ca11349dbef53447c95422c5d91cc9d",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "plaster_rough.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/painted_plaster_wall/painted_plaster_wall_rough_1k.jpg",
+    "sha256": "e0564c297b22ab1cf4ef02a82157b84ce3b92eb4fd49d9c64b7256a8b300af82",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "brick_albedo.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_plaster_brick/rough_plaster_brick_diff_1k.jpg",
+    "sha256": "19573cc0394bab446d7e22b0cb53eeac6c06c56af81c82ffb9ff14b2c4f67174",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "brick_normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_plaster_brick/rough_plaster_brick_nor_gl_1k.jpg",
+    "sha256": "02991e6089c683d92af562ae46a9bc93e448290e9be6affa1508a9469035e910",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "brick_rough.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_plaster_brick/rough_plaster_brick_rough_1k.jpg",
+    "sha256": "c1df3020e922acfd53288f2a18030802bb097c125b46adaef39e33500229eaa4",
+    "license": "CC0-1.0"
+  }
+]
