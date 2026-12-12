@@ -15,17 +15,24 @@ func _ready() -> void:
 	rng.seed = 4500
 	light_street()
 	make_materials()
-	if ResourceLoader.exists("res://assets/east.glb") and FileAccess.file_exists("res://assets/east.json"):
-		var packed := load("res://assets/east.glb") as PackedScene
+	if ResourceLoader.exists("res://assets/connaught-place.glb") and FileAccess.file_exists("res://assets/connaught-place.json"):
+		var packed := load("res://assets/connaught-place.glb") as PackedScene
 		if packed != null:
 			var exposed := packed.instantiate() as Node3D
 			add_child(exposed)
 			remap_surfaces(exposed)
-			var data_value = JSON.parse_string(FileAccess.get_file_as_string("res://assets/east.json"))
+			var data_value = JSON.parse_string(FileAccess.get_file_as_string("res://assets/connaught-place.json"))
 			if data_value is Dictionary:
 				bind_exterior(data_value)
 				scene_name = "CONNAUGHT PLACE / B BLOCK"
-				start_walker(Vector3(float(data_value.camera[0]), 0.08, float(data_value.camera[2])))
+				var start := Vector3(float(data_value.camera[0]), 0.035, float(data_value.camera[2]))
+				start_walker(start)
+				var seek := Vector3(float(data_value.target[0]), float(data_value.target[1]), float(data_value.target[2]))
+				walker.look_at(Vector3(seek.x, start.y, seek.z), Vector3.UP)
+				var offset := seek - camera.global_position
+				pitch = atan2(offset.y, Vector2(offset.x, offset.z).length())
+				camera.rotation.x = pitch
+				print("DILLI_MAPPED_EXTERIOR ", data_value.name)
 			else:
 				start_walker(Vector3(42.8, 0.08, 55.25))
 		else:
@@ -124,6 +131,16 @@ func make_materials() -> void:
 	surfaces.paint = material(Color(0.73,0.66,0.52), 0.92)
 	surfaces.coral = material(Color(0.55,0.22,0.18), 0.81, "plaster", 0.81)
 	surfaces.foliage = material(Color(0.27,0.41,0.25), 0.93)
+	for key in ["pavers", "sandstone", "timber", "grass", "steel", "aluminium", "glass", "rubber", "fabric", "enamel"]:
+		var prefix: String = "res://assets/generated/" + str(key)
+		if ResourceLoader.exists(prefix + "_albedo.png") and ResourceLoader.exists(prefix + "_orm.png"):
+			var baked := ORMMaterial3D.new()
+			baked.albedo_texture = load(prefix + "_albedo.png") as Texture2D
+			baked.orm_texture = load(prefix + "_orm.png") as Texture2D
+			if ResourceLoader.exists(prefix + "_normal.png"):
+				baked.normal_enabled = true
+				baked.normal_texture = load(prefix + "_normal.png") as Texture2D
+			surfaces[key] = baked
 
 func block(pos: Vector3, size: Vector3, m: Material, solid: bool = false) -> MeshInstance3D:
 	var visual := MeshInstance3D.new()
@@ -212,21 +229,48 @@ func remap_surfaces(node: Node) -> void:
 			var id: String = existing.resource_name.to_lower()
 			if id == "signage":
 				continue
-			var override: StandardMaterial3D
+			var override: BaseMaterial3D
 			if surfaces.has(id):
 				override = surfaces[id].duplicate()
 				override.uv1_triplanar = false
 				override.uv1_scale = Vector3.ONE
 				override.albedo_color = Color.WHITE
 			else:
-				override = existing.duplicate() as StandardMaterial3D
+				override = existing.duplicate() as BaseMaterial3D
 			if override != null:
 				override.vertex_color_use_as_albedo = true
 				node.set_surface_override_material(i,override)
 	for child in node.get_children():
 		remap_surfaces(child)
 
+func building_ring(points: Array) -> void:
+	if points.size() < 3:
+		return
+	for i in points.size():
+		var q: Array = points[i]
+		var r: Array = points[(i+1)%points.size()]
+		if q.size() < 2 or r.size() < 2:
+			continue
+		var a := Vector2(float(q[0]), float(q[1]))
+		var b := Vector2(float(r[0]), float(r[1]))
+		var length := a.distance_to(b)
+		if length < 0.08:
+			continue
+		var body := StaticBody3D.new()
+		var panel := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(length+0.03, 3.6, 0.18)
+		panel.shape = shape
+		body.position = Vector3((a.x+b.x)*0.5,1.8,(a.y+b.y)*0.5)
+		body.rotation.y = atan2(a.y-b.y, b.x-a.x)
+		body.add_child(panel)
+		add_child(body)
+
 func bind_exterior(data: Dictionary) -> void:
+	for building in data.get("buildings",[]):
+		building_ring(building.get("outer",[]))
+		for hole in building.get("holes",[]):
+			building_ring(hole)
 	for obstacle in data.get("obstacles",[]):
 		if obstacle.size() != 4:
 			continue

@@ -3,3 +3,6 @@ assets/surfaces/*.jpg
 assets/surfaces/road_damaged_clean.json
 assets/surfaces/painted_plaster_wall.json
 assets/surfaces/rough_plaster_brick.json
+assets/connaught-place.glb
+assets/connaught-place.json
+assets/generated/

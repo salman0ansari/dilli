@@ -1,0 +1,11 @@
+[package]
+name = "dilli-streets"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "Metric public street geometry and glTF export for DILLI"
+
+[dependencies]
+lyon_tessellation = "1.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
