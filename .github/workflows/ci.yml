@@ -1,0 +1,23 @@
+name: Dilli checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
+      - run: cargo +1.100.1 fmt --all -- --check
+      - run: cargo +1.100.1 test --locked --workspace
+      - run: cargo +1.100.1 clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo +1.100.1 build --locked --workspace
+      - name: Install headless display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth xdotool libgl1-mesa-dri libglx-mesa0
+      - name: Verify first play and save resume
+        run: xvfb-run -a -s '-screen 0 1440x900x24' bash scripts/smoke-x11.sh target/debug/dilli
