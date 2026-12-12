@@ -1,4 +1,4 @@
-use super::{AREA, Building, HEIGHT, Poi, PoiKind, Point, Tile, WIDTH, World};
+use super::{AREA, Building, District, HEIGHT, Poi, PoiKind, Point, Tile, WIDTH, World};
 
 // SplitMix64 keeps the same stream across architectures and library versions.
 // Visual noise has its own stream so a palette change cannot move a doorway.
@@ -33,6 +33,16 @@ struct Rect {
 }
 
 impl Rect {
+    // Exclusive bounds keep the width of the streets between blocks explicit.
+    fn bounds(x: u16, y: u16, right: u16, bottom: u16) -> Self {
+        Self {
+            x,
+            y,
+            w: right - x,
+            h: bottom - y,
+        }
+    }
+
     fn paint(self, grid: &mut [Tile; AREA], tile: Tile) {
         for y in self.y..self.y + self.h {
             let start = Point::new(self.x, y).index();
@@ -71,8 +81,8 @@ impl Plan {
             }
         };
 
-        // Market counters open onto a shared pavement north of the main
-        // road. Home and metro doors open onto a deeper central courtyard.
+        // Market counters open onto pavement at the southern edge.
+        // Home and metro doors open onto a deeper central courtyard.
         let market = matches!(venue, Some(PoiKind::Food | PoiKind::Job));
         let pavement = u16::from(market);
         let court = if venue.is_some() && !market { 2 } else { 1 };
@@ -114,15 +124,40 @@ impl Plan {
     }
 }
 
-pub(super) fn generate(seed: u64) -> World {
+pub(super) fn generate(seed: u64, district: District) -> World {
+    let layout_seed = district.layout_seed(seed);
     let mut plan = Plan {
         grid: [Tile::Lane; AREA],
         buildings: Vec::with_capacity(64),
         doors: [None; 4],
-        layout: Dice(seed),
-        palette: Dice(seed ^ 0x4f21_e1a8_17dd_53cd),
+        layout: Dice(layout_seed),
+        palette: Dice(layout_seed ^ 0x4f21_e1a8_17dd_53cd),
     };
 
+    match district {
+        District::East => east_delhi(&mut plan),
+        District::RangrezBagh => rangrez_bagh(&mut plan),
+    }
+    plan.buildings.sort_unstable_by_key(|b| {
+        (
+            b.origin.x + b.origin.y + b.width + b.height,
+            b.origin.y,
+            b.origin.x,
+        )
+    });
+    World {
+        seed,
+        district,
+        tiles: plan.grid,
+        buildings: plan.buildings,
+        pois: PoiKind::ALL.map(|kind| Poi {
+            kind,
+            at: plan.doors[kind as usize].expect("each venue has a designated block"),
+        }),
+    }
+}
+
+fn east_delhi(plan: &mut Plan) {
     // Two uninterrupted, two-tile-wide roads. Each side gets its own
     // staggered lane junctions instead of mirroring one rigid grid.
     let road_x = plan.layout.pick(28, 30);
@@ -179,20 +214,58 @@ pub(super) fn generate(seed: u64) -> World {
             }
         }
     }
-    plan.buildings.sort_unstable_by_key(|b| {
-        (
-            b.origin.x + b.origin.y + b.width + b.height,
-            b.origin.y,
-            b.origin.x,
-        )
-    });
-    World {
-        seed,
-        tiles: plan.grid,
-        buildings: plan.buildings,
-        pois: PoiKind::ALL.map(|kind| Poi {
-            kind,
-            at: plan.doors[kind as usize].expect("each venue has a designated block"),
-        }),
+}
+
+// Rangrez Bagh: a ring road around a tree-lined walking court. The northern
+// print workshop and the southern food counter face opposite legs of the loop.
+fn rangrez_bagh(plan: &mut Plan) {
+    let west = plan.layout.pick(8, 9);
+    let east = plan.layout.pick(29, 30);
+    let north = plan.layout.pick(6, 7);
+    let south = plan.layout.pick(23, 24);
+    let left = west + 2;
+    let top = north + 2;
+    Rect::bounds(west, north, east + 2, south + 2).paint(&mut plan.grid, Tile::Road);
+    Rect::bounds(left, top, east, south).paint(&mut plan.grid, Tile::Courtyard);
+
+    // Residential belts beyond the ring. The lanes between plots open onto
+    // the ring at both ends, including when a side block turns ninety degrees.
+    for (y, end) in [(0, north), (south + 2, HEIGHT)] {
+        let middle = plan.layout.pick(18, 21);
+        let workshop = (y == 0).then_some(PoiKind::Job);
+        plan.block(Rect::bounds(0, y, west, end), None);
+        plan.block(Rect::bounds(west + 1, y, middle, end), None);
+        plan.block(Rect::bounds(middle + 1, y, east + 1, end), workshop);
+        plan.block(Rect::bounds(east + 2, y, WIDTH, end), None);
+    }
+    for (x, end) in [(0, west), (east + 2, WIDTH)] {
+        let split = plan.layout.pick(15, 16);
+        plan.block(Rect::bounds(x, top, end, split), None);
+        plan.block(Rect::bounds(x, split + 1, end, south), None);
+    }
+
+    // Four compact blocks frame the garden. The middle two rows and columns
+    // are reserved footpaths, never road traffic, roofs or tree trunks.
+    let garden_left = left + 6;
+    let garden_right = east - 6;
+    plan.block(
+        Rect::bounds(left, top, garden_left, top + 6),
+        Some(PoiKind::Metro),
+    );
+    plan.block(Rect::bounds(garden_right, top, east, top + 6), None);
+    plan.block(
+        Rect::bounds(left, south - 6, garden_left, south),
+        Some(PoiKind::Food),
+    );
+    plan.block(
+        Rect::bounds(garden_right, south - 6, east, south),
+        Some(PoiKind::Home),
+    );
+    Rect::bounds(left, 15, east, 17).paint(&mut plan.grid, Tile::Lane);
+    Rect::bounds(19, top, 21, south).paint(&mut plan.grid, Tile::Lane);
+    for x in [garden_left + 1, garden_right - 2] {
+        for y in [top + 1, top + 4, south - 5, south - 2] {
+            plan.grid[Point::new(x, y).index()] = Tile::Tree;
+        }
     }
 }

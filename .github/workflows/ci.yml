@@ -20,4 +20,4 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xvfb xauth xdotool libgl1-mesa-dri libglx-mesa0
       - name: Verify first play and save resume
-        run: xvfb-run -a -s '-screen 0 1440x900x24' bash scripts/smoke-x11.sh target/debug/dilli
+        run: timeout 75s xvfb-run -a -s '-screen 0 1440x900x24' bash scripts/smoke-x11.sh target/debug/dilli

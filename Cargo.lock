@@ -72,11 +72,15 @@ dependencies = [
 name = "dilli"
 version = "0.1.0"
 dependencies = [
- "dilli-pixels",
+ "dilli-lowpoly",
  "dilli-sim",
  "dilli-world",
  "macroquad",
 ]
+
+[[package]]
+name = "dilli-lowpoly"
+version = "0.1.0"
 
 [[package]]
 name = "dilli-pixels"

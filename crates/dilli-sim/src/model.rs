@@ -1,3 +1,4 @@
+use crate::PrintRole;
 use std::fmt;
 
 /// The client decides which actions are available at a particular spot on the map.
@@ -59,6 +60,14 @@ impl Job {
         }
     }
 
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::StockHelper => "Stock helper",
+            Self::CounterAssistant => "Counter assistant",
+            Self::ShiftLead => "Shift lead",
+        }
+    }
+
     /// Base pay before the day's demand, referrals and supplier pickup.
     pub const fn wage_rupees(self) -> i32 {
         match self {
@@ -71,11 +80,7 @@ impl Job {
 
 impl fmt::Display for Job {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::StockHelper => "Stock helper",
-            Self::CounterAssistant => "Counter assistant",
-            Self::ShiftLead => "Shift lead",
-        })
+        f.write_str(self.label())
     }
 }
 
@@ -142,6 +147,8 @@ pub enum Event {
     Slept { in_arrears: bool },
     Shift { job: Job, pay_rupees: i32 },
     Promotion(Job),
+    PrintShift { role: PrintRole, pay_rupees: i32 },
+    ApprenticeshipComplete,
     Ride { collected_stock: bool },
     Waited,
     TeaWithNoor,
@@ -163,12 +170,16 @@ impl fmt::Display for Event {
             }
             Self::Shift { job, pay_rupees } => write!(f, "{job}: earned ₹{pay_rupees}"),
             Self::Promotion(job) => write!(f, "Promoted to {job}!"),
+            Self::PrintShift { role, pay_rupees } => write!(f, "{role}: earned ₹{pay_rupees}"),
+            Self::ApprenticeshipComplete => {
+                f.write_str("Training complete. The next print shift pays the press hand rate.")
+            }
             Self::Ride {
                 collected_stock: true,
-            } => f.write_str("Picked up supplies. +₹40 on the next shift."),
+            } => f.write_str("Picked up supplies. +₹40 on the next kirana shift."),
             Self::Ride {
                 collected_stock: false,
-            } => f.write_str("Metro round trip. Supplies already collected."),
+            } => f.write_str("Metro ride. Supplies already collected."),
             Self::Waited => f.write_str("An hour passes in the lane."),
             Self::TeaWithNoor => f.write_str("You catch up with Noor over chai."),
             Self::Favour(favour) => favour.fmt(f),
@@ -199,11 +210,18 @@ pub struct Outcome {
 
 impl fmt::Display for Outcome {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} · {}m", self.action, self.minutes)?;
+        if let Some(Event::PrintShift { role, .. }) = self.events.first() {
+            write!(f, "{role} · {}m", self.minutes)?;
+        } else {
+            write!(f, "{} · {}m", self.action, self.minutes)?;
+        }
         match self.cash_delta.cmp(&0) {
             std::cmp::Ordering::Less => write!(f, " · -₹{}", self.cash_delta.unsigned_abs())?,
             std::cmp::Ordering::Greater => write!(f, " · +₹{}", self.cash_delta)?,
             std::cmp::Ordering::Equal => {}
+        }
+        if self.events.contains(&Event::ApprenticeshipComplete) {
+            f.write_str(" · Press hand unlocked")?;
         }
         Ok(())
     }
@@ -218,8 +236,10 @@ pub enum GameError {
     },
     NotHungry,
     ShiftClosed,
+    PrintClosed,
     TooHungry,
     TooTired,
+    TooTiredForPrint,
     AlreadyTalked,
     NoRentDue,
     ClockOverflow,
@@ -238,8 +258,10 @@ impl fmt::Display for GameError {
             } => write!(f, "Need ₹{required_rupees}. You have ₹{available_rupees}."),
             Self::NotHungry => f.write_str("You're full."),
             Self::ShiftClosed => f.write_str("Start a 3h shift between 08:00 and 17:00."),
+            Self::PrintClosed => f.write_str("Start a 4h print shift between 09:00 and 12:00."),
             Self::TooHungry => f.write_str("Eat before your shift."),
             Self::TooTired => f.write_str("Rest before your shift. You need 25 energy."),
+            Self::TooTiredForPrint => f.write_str("Rest before printing. You need 36 energy."),
             Self::AlreadyTalked => f.write_str("Catch up with Noor again tomorrow."),
             Self::NoRentDue => f.write_str("Rent is paid up."),
             Self::ClockOverflow => f.write_str("This action would exceed the game clock."),
