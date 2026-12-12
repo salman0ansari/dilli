@@ -1,0 +1,11 @@
+[package]
+name = "dilli"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+dilli-sim = { path = "../dilli-sim" }
+dilli-world = { path = "../dilli-world" }
+dilli-pixels = { path = "../dilli-pixels" }
+macroquad = { version = "=0.4.16", default-features = false }
