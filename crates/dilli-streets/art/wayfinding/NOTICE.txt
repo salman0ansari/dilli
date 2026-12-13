@@ -6,6 +6,13 @@ photograph is included. The five outline groups depict "राजीव चौ�
 and polygonized with fontTools from Noto Sans Bold and Noto Sans Devanagari
 Bold (Debian fonts-noto-core). They are fixed artwork, not a font file.
 
+Palika Bazar: fixed bilingual nameplate (godot/assets/palika-bazar.png)
+
+The separate market board depicts "पालिका बाज़ार", "1" and "PALIKA BAZAR".
+It is a new composition typeset with the same two Noto Bold faces using
+Pillow and libraqm (see scripts/bake_palika_nameplate.py). No sign
+photograph, official seal or font file is embedded.
+
 Source: https://github.com/googlei18n/noto-fonts
 Copyright 2010, 2012-2020 Google Inc.
 Copyright 2015-2020 Google LLC.

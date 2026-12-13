@@ -60,6 +60,7 @@ func _ready() -> void:
 				preload("res://d_block.gd").new().install(self, data_value, mapped_surfaces)
 				preload("res://e_block.gd").new().install(self, data_value, mapped_surfaces)
 				preload("res://f_block.gd").new().install(self, data_value, mapped_surfaces)
+				preload("res://palika_bazar.gd").new().install(self, mapped_surfaces)
 				scene_name = "CONNAUGHT PLACE / B BLOCK"
 				if data_value.get("anchors") is Dictionary:
 					scene_name = "CONNAUGHT PLACE / PUBLIC EXTERIOR"

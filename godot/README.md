@@ -112,6 +112,12 @@ park, then south to [F Block on Radial Road 7](../docs/f-block.md).
 The two flower beds and four timber benches are fitted game scenery.
 The short E Block pavement opposite does not join the northern walk here.
 
+On the terrace export, the south path also leads to the
+[Palika Bazar frontage](../docs/palika-bazar.md). Look for the green
+bilingual sign at the garden fork. These are closed market grilles,
+not the Metro gate. Both side paths are open as far as the existing
+optional terrace boundary.
+
 Tree positions default to mapped OpenStreetMap points; meshes, species and
 dimensions are illustrative. To enable separately labeled inferred landscaping,
 append `-- --estimated-landscaping` to the Godot launch command. It does not
