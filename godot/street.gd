@@ -39,6 +39,14 @@ func _ready() -> void:
 		if packed != null:
 			var exposed := packed.instantiate() as Node3D
 			add_child(exposed)
+			if user_args.has("--illustrative-glazing"):
+				# Load once, only on request. The display glass has its own shader.
+				var panes := load("res://shaders/upper_glass.gdshader") as Shader
+				if panes != null:
+					var glazing := ShaderMaterial.new()
+					glazing.shader = panes
+					mapped_surfaces["glass"] = glazing
+					print("DILLI_ILLUSTRATIVE_GLAZING")
 			remap_surfaces(exposed)
 			var data_value = JSON.parse_string(FileAccess.get_file_as_string("res://assets/connaught-place.json"))
 			if data_value is Dictionary:
@@ -93,6 +101,8 @@ func show_credit() -> CanvasLayer:
 			label.text += " / illustrative parked cars"
 		if illustrative_sky:
 			label.text += " / illustrative sky"
+		if mapped_surfaces.has("glass"):
+			label.text += " / illustrative glazing"
 	hud.add_child(label)
 	add_child(hud)
 	return hud

@@ -50,7 +50,7 @@ or a reconstruction of any station interior. The mission gate remains a game
 rule. Parked cars are unbranded stage dressing on inferred bays and are off by
 default. To show and collide with them, launch with
 `godot --path godot --rendering-method forward_plus -- --illustrative-parking`.
-You can combine the two optional startup flags after the single `--`.
+You can combine the optional startup flags after a single `--`.
 No traffic, real car locations or access rules are inferred.
 
 The standard build uses a single compressed street mesh. An
@@ -58,9 +58,10 @@ The standard build uses a single compressed street mesh. An
 cullable mesh chunks with a lossless Godot import, without
 changing the map, collisions, or saved progression.
 
-For an optional authored sky or smoother thin geometry, see
-[the visual flags and their measured cost](../docs/render-options.md).
-The default renderer settings remain unchanged.
+To add soft curtain folds and reflections to the upper arcade windows, append
+`-- --illustrative-glazing`. These are opaque, invented details, not views
+inside the buildings. The [visual options](../docs/render-options.md) also
+cover the optional sky and smoother edges. All are off by default.
 
 ## Native rendering checkpoint
 
