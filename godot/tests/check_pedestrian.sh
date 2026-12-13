@@ -26,7 +26,7 @@ local_model="$project/assets/generated/terrace-walker.glb"
 if [ -e "$local_model" ] || [ -L "$local_model" ]; then
     mv "$local_model" "$work/unused-input.glb"
 fi
-flags=(--estimated-landscaping --illustrative-parking --illustrative-sky --illustrative-glazing --msaa4)
+flags=(--estimated-landscaping --illustrative-parking --illustrative-sky --illustrative-glazing --msaa4 --clear-day)
 run() {
     local tag="$1" script="$2" expected="$3"
     shift 3
@@ -56,7 +56,12 @@ off rejected --illustrative-walker --expect-skipped
 grep -Fq "optional pedestrian skipped (different local asset)" "$work/rejected.log"
 cp "$asset" "$local_model"
 off installed_off
-printf '\n' >> "$project/terrace.json"
+mv "$project/terrace.json" "$work/course"
+off missing_track --illustrative-walker --expect-skipped
+grep -Fq "optional pedestrian skipped (unverified terrace layout)" "$work/missing_track.log"
+# Keep the exact length: reject even a valid JSON document with one coordinate changed.
+sed 's/262.2198/262.2199/' "$work/course" > "$project/terrace.json"
+! cmp -s "$work/course" "$project/terrace.json" || exit 1
 off wrong_layout --illustrative-walker --expect-skipped
 grep -Fq "optional pedestrian skipped (unverified terrace layout)" "$work/wrong_layout.log"
 cp "$here/terrace.json" "$project/terrace.json"
@@ -66,6 +71,8 @@ done
 run present illustrative_walk DILLI_TEST_WALKER_OK --illustrative-walker
 run props illustrative_walk DILLI_TEST_WALKER_OK --illustrative-walker "${flags[@]}"
 grep -h 'DILLI_WALKER_STATS' "$work"/{present,props}.log
+run east arcade_life DILLI_TEST_D_BLOCK_ROUTE_OK --illustrative-walker "${flags[@]}"
+grep -Fq 'LIFE_WALK_OK enabled=true' "$work/east.log"
 run boundaries mission_boundaries DILLI_TEST_MISSION_BOUNDARIES_OK --illustrative-walker "${flags[@]}"
 run hud guidance_ui DILLI_GUIDANCE_HUD_OK --illustrative-walker "${flags[@]}"
 run journey illustrative_walk DILLI_TEST_MAPPED_MISSION_ROUTE_OK --journey --illustrative-walker "${flags[@]}"
