@@ -93,9 +93,117 @@ vec3 shelves(vec2 p, float signature, vec3 lamp) {
     return color * (0.48 + 0.72*pool + 0.26*fixture);
 }
 
+// Five original block-print compositions for the existing framed displays.
+// They are glass dressing, not branding, photographed art, or visible rooms.
+float ink(float d, float soft) {
+    return 1.0-smoothstep(-soft,soft,d);
+}
+
+float rectangle(vec2 q, vec2 radius) {
+    vec2 edge = abs(q)-radius;
+    return max(edge.x,edge.y);
+}
+
+vec3 block_print(vec2 q, float plate, float variation, float aa) {
+    vec3 paper = vec3(0.72,0.578,0.374);
+    vec3 gold = vec3(0.64,0.278,0.058);
+    vec3 rust = vec3(0.348,0.055,0.022);
+    vec3 indigo = vec3(0.009,0.033,0.055);
+    vec3 teal = vec3(0.016,0.141,0.133);
+    vec3 ink_blue = mix(indigo,teal,variation);
+    if (plate<0.5) {
+        // Three bays of a shaded arcade, against a warm evening sky.
+        vec3 col = mix(gold,paper,smoothstep(0.21,1.0,q.y));
+        float x = mod(q.x+0.33333,0.66667)-0.33333;
+        float arch = length(vec2(x, max(0.0,q.y-0.03)*0.66));
+        col = mix(col,ink_blue,ink(q.y+0.19+0.12*sin(q.x*4.1),aa));
+        col = mix(col,rust,ink(q.y-0.61,aa)*ink(0.236-arch,aa));
+        col = mix(col,indigo,ink(q.y-0.65,aa)*ink(0.246-arch,aa)*ink(arch-0.279,aa));
+        col = mix(col,paper,band(q.y,0.53,0.56,aa));
+        return mix(col,indigo,ink(q.y+0.65-0.23*q.x,aa));
+    }
+    if (plate<1.5) {
+        // A branching stem, printed as alternating tapered leaves.
+        float row = clamp(floor((q.y+0.87)*3.15),0.0,4.0);
+        float stem = 0.11*sin(3.1*q.y+variation);
+        float u = (q.x-stem)*mix(-1.0,1.0,mod(row,2.0));
+        float t = u/(0.69-0.044*row);
+        float v = q.y+0.793-row/3.15-0.164*t;
+        float leaf = abs(v)-0.375*t*(1.0-t);
+        float trunk = max(abs(q.x-stem)-0.018,q.y-0.78);
+        vec3 col = mix(ink_blue,paper,ink(min(trunk,leaf),aa));
+        float bud = length(vec2(q.x-stem,(q.y-0.78)*1.65));
+        return mix(col,gold,ink(bud-0.118,aa));
+    }
+    if (plate<2.5) {
+        // Eight-point cut-paper medallion with a brass-coloured keyline.
+        vec2 d = vec2(q.x+q.y,q.x-q.y)*0.707107;
+        float oct = min(max(abs(q.x),abs(q.y)),max(abs(d.x),abs(d.y)));
+        vec3 col = mix(teal,paper,ink(oct-0.667,aa));
+        col = mix(col,rust,ink(oct-0.572,aa));
+        col = mix(col,gold,ink(oct-0.463,aa));
+        col = mix(col,indigo,ink(oct-0.355,aa));
+        return mix(col,paper,ink(length(q)-0.123,aa));
+    }
+    if (plate<3.5) {
+        // Retain one landscape in the set. Contours differ by display.
+        vec3 col = mix(paper,vec3(0.35,0.46,0.47),smoothstep(-0.1,1.0,q.y));
+        float disc = length(vec2((q.x-0.73*variation+0.41)*1.6,q.y-0.41));
+        col = mix(col,rust,ink(disc-0.227,aa));
+        float ridge = q.y+0.03+0.21*sin(2.9*q.x+variation)+0.09*sin(6.5*q.x);
+        col = mix(col,teal,ink(ridge,aa));
+        col = mix(col,indigo,ink(q.y+0.48-0.22*q.x+0.12*cos(3.2*q.x),aa));
+        return mix(col,gold,ink(abs(q.y+0.62+0.14*sin(3.4*q.x))-0.038,aa));
+    }
+    // Paired arch studies, warm and cool, with long, offset shadows.
+    vec3 col = mix(paper,gold,ink(q.y-0.16,aa));
+    float arch = length(vec2(q.x,max(0.0,q.y-0.34)*2.6));
+    col = mix(col,mix(rust,teal,step(0.5,variation)),ink(arch-0.79,aa));
+    col = mix(col,indigo,ink(length(vec2(q.x-0.10,max(0.0,q.y-0.18)*2.6))-0.46,aa));
+    return mix(col,ink_blue,ink(q.y+0.68+0.34*q.x,aa));
+}
+
+vec3 framed_print(vec2 local, float bay, float key, float style, vec3 wall, float spot, float px, vec3 lamp) {
+    // Keep a distinct composition in each neighbouring bay. Positions are
+    // metres on the existing virtual back plane and never depend on time.
+    float plate = mod(bay+floor(key*37.0),5.0);
+    vec2 q = local*vec2(1.65,1.0)-vec2(0.075*(style-0.5),0.04+0.09*style);
+    vec2 size = vec2(0.624,0.416);
+    if (plate==1.0) { size=vec2(0.372,0.605); }
+    if (plate==2.0) { size=vec2(0.484); }
+    float variation = style;
+    if (plate==4.0) {
+        variation = step(0.0,q.x);
+        q.x -= mix(-0.281,0.281,variation);
+        size=vec2(0.23,0.505);
+    }
+    float edge = rectangle(q,size);
+    float shade = rectangle(q-vec2(0.016,-0.036),size);
+    vec3 col = wall*(0.73+0.21*style)*(1.0-0.55*ink(shade,0.047));
+    if (edge<px) {
+        vec3 rim = mix(vec3(0.025,0.014,0.009),vec3(0.156,0.072,0.018),style);
+        rim *= 0.62 + 0.41*smoothstep(-0.022,-0.009,edge);
+        vec2 opening = size-vec2(0.068+0.026*style);
+        vec3 front = vec3(0.66,0.554,0.394);
+        vec3 art = block_print(q/opening,plate,variation,px/min(opening.x,opening.y));
+        front = mix(front,art,ink(rectangle(q,opening),px));
+        front = mix(rim,front,ink(edge+0.027,px));
+        col = mix(col,front*(0.38+spot*0.66),ink(edge,px));
+    }
+    // A picture light sized to the frame, with a small brass support.
+    vec2 light = local*vec2(1.65,1.0)-vec2(0.075*(style-0.5),0.91);
+    float span = plate==4.0 ? 0.34 : 0.076+0.48*size.x;
+    float mount = rectangle(light-vec2(0.0,0.055),vec2(0.021,0.059));
+    float shell = rectangle(light,vec2(span,0.028));
+    float diffuser = rectangle(light+vec2(0.0,0.017),vec2(span-0.021,0.008));
+    col = mix(col,vec3(0.195,0.086,0.022),ink(min(mount,shell),px));
+    col += 1.68*lamp*ink(diffuser,px);
+    return col;
+}
+
 // An inset fitting with a lit wall. Alternate framed art and hanging
 // textiles rather than repeating a single bright rack along the whole arc.
-vec3 fitting(vec2 p, float key, vec3 lamp, bool textile) {
+vec3 fitting(vec2 p, float key, vec3 lamp, bool textile, float px) {
     float width = textile ? 0.775 : 1.65;
     float bay = floor(p.x/width);
     vec2 q = vec2(fract(p.x/width)-0.5,p.y-1.61);
@@ -106,17 +214,7 @@ vec3 fitting(vec2 p, float key, vec3 lamp, bool textile) {
     vec3 wall = mix(vec3(0.093,0.046,0.021),vec3(0.48,0.36,0.24),step(0.71,key));
     vec3 col = wall * (0.45+0.17*vein+spot*1.45-0.15*edge);
     if (!textile) {
-        // Restrained original sun-and-ridge print, lit by a ceiling spot.
-        vec2 a = vec2(abs(q.x)/0.29, abs(q.y)/0.70);
-        float d = max(a.x,a.y);
-        col = mix(col,vec3(0.042,0.024,0.017),1.0-smoothstep(1.0,1.03,d));
-        vec3 paper = vec3(0.77,0.62,0.44);
-        vec3 design = mix(paper,vec3(0.54,0.12,0.036),1.0-smoothstep(0.128,0.136,length(vec2(q.x*1.65,q.y)-vec2(style*0.36-0.18,0.21))));
-        float ridge = -0.28+0.31*noise2(vec2((q.x+style)*5.0,bay));
-        design = mix(design,vec3(0.112,0.21,0.20),smoothstep(0.,0.012,ridge-q.y));
-        design = mix(design,vec3(0.043,0.1,0.087),smoothstep(0.15,0.17,ridge-q.y-0.12*q.x));
-        design = mix(design,paper,smoothstep(0.76,0.77,d));
-        col = mix(col,design*(0.49+spot*0.71),1.0-smoothstep(0.92,0.96,d));
+        col = framed_print(q,bay,key,style,col,spot,px,lamp);
     } else {
         // Rail, hangers and drape. Creases vary smoothly down each length.
         col += vec3(0.25,0.19,0.10)*band(q.y,0.716,0.738,0.003);
@@ -137,7 +235,9 @@ vec3 fitting(vec2 p, float key, vec3 lamp, bool textile) {
         col = mix(col,dye,cloth);
     }
     col = mix(col,vec3(0.036,0.022,0.012),smoothstep(0.474,0.485,abs(q.x)));
-    col += lamp*band(q.y,0.91,0.95,0.008)*band(q.x,-0.36,0.36,0.012);
+    if (textile) {
+        col += lamp*band(q.y,0.91,0.95,0.008)*band(q.x,-0.36,0.36,0.012);
+    }
     return col;
 }
 
@@ -204,7 +304,7 @@ vec3 counter(vec3 interior, vec2 p, vec2 slope, float key, vec3 lamp) {
     return interior;
 }
 
-vec3 showcase(vec2 pos, vec2 slope, float key) {
+vec3 showcase(vec2 pos, vec2 slope, float key, float px) {
     const float ceiling = 2.90;
     const float floor_y = 0.22;
     float depth = 1.72+1.85*key;
@@ -234,9 +334,9 @@ vec3 showcase(vec2 pos, vec2 slope, float key) {
         color = vec3(0.096,0.048,0.029)*(0.71+0.27*noise2(vec2(u*51.0,hit.y*2.3))-0.21*flute);
         color += lamp*(0.25*exp(-5.0*u)+0.78*band(u,0.042,0.057,0.004));
     } else if (key>0.735) {
-        color = fitting(hit,key,lamp,false);
+        color = fitting(hit,key,lamp,false,px);
     } else if (key>0.55 && hit.y>0.75 && hit.y<2.65) {
-        color = fitting(hit,key,lamp,true);
+        color = fitting(hit,key,lamp,true,px);
     } else {
         color = shelves(hit,key,lamp);
     }
@@ -255,11 +355,15 @@ void fragment() {
         vec2 p = vec2(dot(position_m,right),h);
         vec2 slope = vec2(dot(ray,right),ray.y) / max(front,0.11);
         float key = seed2(floor(n.xz*156.0 + vec2(43.5,22.5)));
-        float far_fade = 1.0 - smoothstep(18.0,38.0,distance(position_m,CAMERA_POSITION_WORLD));
+        float eye_distance = distance(position_m,CAMERA_POSITION_WORLD);
+        float far_fade = 1.0 - smoothstep(18.0,38.0,eye_distance);
         float transmission = smoothstep(0.04,0.62,front);
         vec3 display = vec3(0.101,0.074,0.045);
         if (far_fade > 0.0 && front > 0.10) {
-            display = mix(display,showcase(p,slope,key),far_fade);
+            // Approximate half a pixel on the back plane, including grazing angles.
+            float px = (eye_distance + (1.72+1.85*key)/front) /
+                (max(front,0.30) * abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+            display = mix(display,showcase(p,slope,key,clamp(px,0.003,0.042)),far_fade);
         }
         float lights = mix(0.095,1.17,smoothstep(0.16,0.31,key));
         glow = display * display_energy * lights * (0.08+0.92*transmission);
