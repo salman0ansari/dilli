@@ -57,7 +57,9 @@ There are no station stairs, platforms or private interiors.
 Tree positions default to mapped OpenStreetMap points; meshes, species and
 dimensions are illustrative. To enable separately labeled inferred landscaping,
 append `-- --estimated-landscaping` to the Godot launch command. It does not
-change rewards, access or saved progress. [Tree bake and provenance](TREE_ASSETS.md).
+change rewards, access or saved progress. On the ring map this also adds two
+low bottlebrush borders to the Central Park walk. The planting is a design
+interpretation. [Tree bake and park sources](TREE_ASSETS.md#central-park-entrance).
 
 The public-exterior sign is fitted game wayfinding, not a measured station sign
 or a reconstruction of any station interior. The mission gate remains a game
@@ -87,6 +89,11 @@ enabled. Shop displays are original dressing, not reproductions of real shops.
 The [A and B Block exit signs](../docs/arcade-exits.md) point through
 the colonnades toward Inner Circle. Both crossings are reachable before
 taking an errand.
+
+![Looking back from the planted Central Park path toward the arcade](../docs/screenshots/central-park-planting.webp)
+
+After the park unlock, from the normal walking camera. Native Godot Forward+
+with `--estimated-landscaping --msaa4`, not a photograph or a survey.
 
 [See the in-game Gate 1 exterior after unlocking it](../docs/screenshots/rajiv-chowk-gate-1.webp).
 The bilingual sign is fitted wayfinding for the recreation. No station interior

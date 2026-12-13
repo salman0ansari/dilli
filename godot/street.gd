@@ -50,7 +50,6 @@ func _ready() -> void:
 					glazing.shader = panes
 					mapped_surfaces["glass"] = glazing
 					print("DILLI_ILLUSTRATIVE_GLAZING")
-			remap_surfaces(exposed)
 			var data_value = JSON.parse_string(FileAccess.get_file_as_string("res://assets/connaught-place.json"))
 			if data_value is Dictionary:
 				mapped_data = data_value
@@ -71,6 +70,7 @@ func _ready() -> void:
 				print("DILLI_MAPPED_EXTERIOR ", data_value.name)
 			else:
 				start_walker(Vector3(42.8, 0.08, 55.25))
+			remap_surfaces(exposed)
 		else:
 			build_fallback_street()
 			start_walker(Vector3(42.8, 0.08, 55.25))
@@ -443,6 +443,11 @@ func bind_trees(data: Dictionary) -> void:
 	if grove == null:
 		return
 	estimated_landscaping = grove.get_meta("estimated_count", 0) > 0
+	if estimated_landscaping:
+		var borders := preload("res://park_borders.gd")
+		var lawn := borders.add_to(self, data, mapped_surfaces.get("grass"))
+		if lawn != null:
+			mapped_surfaces["grass"] = lawn
 	var trunks: PackedVector3Array = grove.get_meta("trunk_disks", PackedVector3Array())
 	for disk in trunks:
 		var trunk := StaticBody3D.new()
