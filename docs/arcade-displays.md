@@ -30,3 +30,11 @@ than the previous handle, and do not model real businesses or unlock doors.
 In the compressed Godot import, all 154 mounts connected both surfaces. The
 fittings add 3,696 triangles (+0.77%) without a new material. The same
 walking path, collisions and mission gates are preserved.
+
+## Panels above the windows
+
+The painted band now follows the shop-window divisions, with recessed
+unlettered boards, restrained trim, and a few shallow folds. These are authored
+details within the previous board outline, not signs or real tenant identities.
+
+![Recessed panels above Dilli’s arcade windows](screenshots/connaught-place-arcade-fascia.webp)

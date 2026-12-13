@@ -142,6 +142,73 @@ fn shaft(b: &mut Builder, frame: Frame) {
     b.obstacles.push([x - 0.43, z - 0.43, x + 0.43, z + 0.43]);
 }
 
+// Unlettered painted shop boards. Keep the old envelope, with joints at
+// existing mullions rather than a continuous strip up to 38 metres long.
+fn fascia(b: &mut Builder, f: Frame, w: f32, cols: u32, style: u32) {
+    let (paint, trim, pitch) = match (style >> 8) & 3 {
+        0 => (0x213d39, 0xbaa474, 4),
+        1 => (0x4b342a, 0xd2b581, 5),
+        2 => (0x2a303c, 0x9fa7a5, 3),
+        _ => (0x233735, 0xad8860, 3),
+    };
+    let pieces = cols.div_ceil(pitch);
+    let seam = |i: u32| {
+        let bay = u64::from(i) * u64::from(cols) / u64::from(pieces);
+        w * (bay as f32 / cols as f32 - 0.5)
+    };
+    for k in 0..pieces {
+        let contour = |inset: f32, y: f32, depth: f32| {
+            let left = seam(k) + inset;
+            let right = seam(k + 1) - inset;
+            [
+                f.at(left, 3.19 - y, depth),
+                f.at(right, 3.19 - y, depth),
+                f.at(right, 3.19 + y, depth),
+                f.at(left, 3.19 + y, depth),
+            ]
+        };
+        let back = contour(0., 0.25, 0.01);
+        let front = contour(0., 0.25, 0.35);
+        let rim = contour(0.058, 0.217, 0.35);
+        let panel = contour(0.112, 0.177, 0.272);
+        b.face(Enamel, paint, [back[3], back[2], back[1], back[0]]);
+        for i in 0..4 {
+            let j = (i + 1) % 4;
+            if i == 0 || i == 2 || (i == 1 && k + 1 == pieces) || (i == 3 && k == 0) {
+                b.face(Enamel, paint, [back[i], back[j], front[j], front[i]]);
+            }
+            b.face(Enamel, trim, [front[i], front[j], rim[j], rim[i]]);
+            if i == 0 || i == 2 {
+                b.face(Enamel, 0x423d35, [rim[i], rim[j], panel[j], panel[i]]);
+            }
+        }
+        // A few pressed louvres in the recess. Connect each fold to the
+        // adjacent reveal, not an overlay that can fight at grazing angles.
+        let folded = pitch == 3 && (k + (style >> 8)) % 2 == 1;
+        let strips = if folded { 6 } else { 1 };
+        let mut low = [rim[0], panel[0], panel[1], rim[1]];
+        for row in 1..=strips {
+            let ridge = folded && row % 2 == 1;
+            let depth = if ridge { 0.294 } else { 0.272 };
+            let t = row as f32 / strips as f32 * 2. - 1.;
+            let ends = contour(0.058, 0.217 * t, 0.35);
+            let centre = contour(0.112, 0.177 * t, depth);
+            let high = [ends[3], centre[3], centre[2], ends[2]];
+            for i in 0..3 {
+                let tone = if i != 1 {
+                    0x423d35
+                } else if ridge {
+                    0x242823
+                } else {
+                    paint
+                };
+                b.face(Enamel, tone, [low[i], low[i + 1], high[i + 1], high[i]]);
+            }
+            low = high;
+        }
+    }
+}
+
 /// Recessed dark display glazing and bronze/aluminium frames, deliberately
 /// without invented commercial branding or signs from photographs.
 fn display(b: &mut Builder, f: Frame, w: f32, style: u32) {
@@ -192,7 +259,7 @@ fn display(b: &mut Builder, f: Frame, w: f32, style: u32) {
             }
         }
     }
-    f.block(b, Enamel, 0x242526, V(0., 3.19, 0.18), V(w, 0.50, 0.34));
+    fascia(b, f, w, cols, style);
     if style.is_multiple_of(5) {
         // Unbranded alternate surface treatment. No tenant is implied.
         f.block(
