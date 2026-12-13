@@ -26,6 +26,9 @@ var _has_terrace := false
 var _notch := PackedVector2Array()
 var _outline_game := PackedVector2Array()
 var _terrace_state := ""
+var _bill_at := NO_POINT
+var _bill_badge := NO_POINT
+var _bill_label := ""
 var _parks: Array[PackedVector2Array] = []
 var _yards: Array[PackedVector2Array] = []
 var _places := PackedVector2Array()
@@ -191,6 +194,31 @@ func _refresh(force: bool) -> void:
 		_pos = p
 		_heading = direction
 		_pins.queue_redraw()
+	if _has_terrace:
+		_refresh_handbill()
+
+# A locked destination is not where you collect the handbill. Follow only
+# the actual, available E action. Accepting it changes the target but leaves
+# terrace access locked, so this cannot depend on the four access rows changing.
+func _refresh_handbill() -> void:
+	var at := NO_POINT
+	var caption := ""
+	var next: Variant = _jobs.state.get("next")
+	if _terrace_state == "Locked" and _park_state == "Open" and _gate_state == "Open" \
+			and _jobs.bridge_issue.is_empty() and next is Dictionary:
+		var stop: Variant = next.get("stop")
+		if stop == Handbill.PICKUP and _jobs.stops.get(stop) == Handbill.START:
+			at = Handbill.START
+			caption = "E · Take handbill" if _jobs._current_stop() == stop else "Handbill pickup"
+		elif stop == Handbill.DROP and _jobs.stops.get(stop) == Handbill.END:
+			at = Handbill.END
+			caption = "E · Drop off handbill" if _jobs._current_stop() == stop else "Handbill drop-off"
+	if _bill_at != at:
+		_bill_at = at
+		_pins.queue_redraw()
+	if _bill_label != caption:
+		_bill_label = caption
+		queue_redraw()
 
 func _layout() -> void:
 	if not visible:
@@ -305,6 +333,14 @@ func _arrow(on: Control, at: Vector2, heading: Vector2) -> void:
 	outline.resize(4)
 	on.draw_colored_polygon(outline, BLUE)
 
+func _envelope(on: Control, centre: Vector2) -> void:
+	var rect := Rect2(centre.round() - Vector2(8, 6), Vector2(16, 12))
+	on.draw_rect(rect.grow(2), PAPER)
+	on.draw_rect(rect, Color("ffcf62"))
+	on.draw_rect(rect, INK, false, 1.5)
+	var flap := PackedVector2Array([rect.position, rect.get_center() + Vector2.DOWN, rect.position + Vector2(16, 0)])
+	on.draw_polyline(flap, INK, 1.5, true)
+
 func _you_center() -> Vector2:
 	if _has_terrace:
 		return Vector2(_card.end.x - (107.0 if _tight else 132.0), _card.position.y + (18.0 if _tight else 25.0))
@@ -319,7 +355,11 @@ func _draw() -> void:
 	draw_rect(_card, PAPER)
 	draw_rect(Rect2(_card.position, Vector2(_card.size.x, 3.0)), VERMILION)
 	var top := y + (24.0 if _tight else 31.0)
-	_text(Vector2(x, top), "DILLI · GAME MAP" if _has_terrace else "CONNAUGHT PLACE", 16 if _tight else 20, INK)
+	if _bill_label.is_empty():
+		_text(Vector2(x, top), "DILLI · GAME MAP" if _has_terrace else "CONNAUGHT PLACE", 16 if _tight else 20, INK)
+	else:
+		_envelope(self, Vector2(x + 9.0, top - 6.0))
+		_text(Vector2(x + 25.0, top), _bill_label, 14 if _tight else 20, INK)
 	_text(Vector2(end, top), "N", 14, INK, true)
 	var north := Vector2(end - 23.0, top - 6.0)
 	draw_line(north + Vector2.DOWN * 7.0, north + Vector2.UP * 5.0, INK, 2.0)
@@ -361,6 +401,19 @@ func _draw_pins() -> void:
 	var player := _project(_pos)
 	var radius := 8.0 if _tight else 10.0
 	var safe := Rect2(Vector2.ZERO, _pins.size).grow(-radius - 2.0)
+	_bill_badge = NO_POINT
+	if _bill_at.is_finite():
+		# The pickup is only a few pixels from the flag. Reserve the envelope
+		# first and lead it back to the exact stop, clear of the player arrow.
+		var at := _project(_bill_at)
+		for side: Vector2 in [Vector2.LEFT, Vector2.RIGHT]:
+			var seat := at + side * 23.0
+			if safe.has_point(seat) and seat.distance_to(player) >= 22.99:
+				_bill_badge = seat
+				_pins.draw_line(at, seat, INK, 1.5, true)
+				_pins.draw_circle(at, 2.3, INK, true, -1.0, true)
+				_envelope(_pins, seat)
+				break
 	var angles := [-0.35, 0.65, 2.95, 0.15, 0.15]
 	for i in _rows.size():
 		var point := _places[i]
@@ -371,7 +424,10 @@ func _draw_pins() -> void:
 		# Short leader stubs only. Keep each number clear of the live heading.
 		var garden := _has_terrace and i == 3
 		var badge := target
-		var trials := 25 if garden else 13
+		# The flag may have both its first-ring choices and its source
+		# covered on a 320 px map. Try the second ring before falling back.
+		var by_letter := _bill_badge.is_finite() and i == 4
+		var trials := 25 if garden or by_letter else 13
 		for k in trials:
 			# The terrace marker itself is the reviewed interior stop, never
 			# the old steps or a guessed access point. Seat its number deeper
@@ -390,6 +446,8 @@ func _draw_pins() -> void:
 				if garden and test.y > _project(_notch[0]).y - radius - 1.5:
 					continue
 			if not safe.has_point(test) or test.distance_to(player) < radius + 12.0:
+				continue
+			if _bill_badge.is_finite() and test.distance_to(_bill_badge) < radius + 13.0:
 				continue
 			var clear := true
 			for other in _badges:

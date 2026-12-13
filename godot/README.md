@@ -158,11 +158,19 @@ godot --headless --path godot --editor --import
 godot --path godot --rendering-method forward_plus -- --palika-errand
 ```
 
-After completing both B Block jobs, press **E** on Central Park’s south path
-to collect a handbill for Noor’s fictional event. Press **E** again at the
-garden steps to drop it off. Only the drop-off opens the terrace. The garden
-then stays open without an active mission, including after a restart. There’s
-no new character model, market interior, or claim about real access.
+After completing both B Block jobs, hold **M** to find the yellow envelope.
+Follow its short line to the pickup on Central Park’s south path, not to the
+locked terrace. The map heading shows **E · Take handbill** when you’re close
+enough. Press **E** to take the job. The envelope moves to the garden steps,
+where **E · Drop off handbill** completes the delivery. Only then does the
+envelope disappear and the terrace open for free exploration, even after a
+restart. This is Noor’s fictional event, not a market entrance or real-world
+access information.
+
+![The envelope marks the pickup while Palika terrace is still locked](../docs/screenshots/palika-handbill-pickup.webp)
+
+Native Godot Forward+ capture with illustrative planting, parked cars, sky
+and glazing enabled. Holding M never accepts the job or writes a save.
 
 The two original errands still use `user://dilli-progression-v1.txt`. The
 first explicit handbill action creates a separate `.palika-v1` sibling;

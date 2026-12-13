@@ -18,6 +18,21 @@ func _check_sheet() -> void:
 	_require(pin.distance_to(m._project(m._pos)) >= 19.99, "Number hides the heading")
 	_require(Geometry2D.is_point_in_polygon(m._places[3], m._notch), "Marker shifted outside garden")
 	var stage := "active" if street.missions.state.active != null else state
+	if stage == "Open":
+		_require(not m._bill_at.is_finite() and not m._bill_badge.is_finite() and m._bill_label.is_empty(), "Handbill lingered after hand-in")
+	else:
+		var pickup := stage == "Locked"
+		var stop := Handbill.PICKUP if pickup else Handbill.DROP
+		var expected := "Handbill pickup" if pickup else "Handbill drop-off"
+		if street.missions._current_stop() == stop:
+			expected = "E · Take handbill" if pickup else "E · Drop off handbill"
+			seen[stop] = true
+		_require(m._bill_label == expected, "Stale handbill key: " + expected)
+		_require(m._bill_at == street.missions.stops[stop] and m._bill_badge.is_finite(), "Wrong handbill stop")
+		_require(m._bill_badge.distance_to(m._project(m._pos)) >= 22.99, "Envelope covers player")
+		_require(m._labels[0].end.x < m._you_center().x - 12.0, "Title covers heading")
+		for mark in m._badges:
+			_require(m._bill_badge.distance_to(mark) >= 20.99, "Envelope covers landmark")
 	if not seen.has(stage):
 		seen[stage] = true
 		print("MAP_HANDBILL ", stage, " terrace=", state, " loads=", loads)
@@ -41,10 +56,16 @@ func _load_street() -> void:
 	_check_sheet()
 	if loads == 2:
 		_require(seen.has("Locked") and seen.has("active") and seen.has("Open"), "Missed handbill state before reload")
+		_require(seen.has(Handbill.PICKUP) and seen.has(Handbill.DROP), "Missed a handbill E prompt")
 		_require(_is_open(Handbill.AREA) and street.missions.state.active == null, "Unlock did not survive reload")
 		print("MAP_HANDBILL_RELOAD_OK")
 
 func _follow(points: Array, allow_gate_stop: bool = false) -> bool:
+	# Verify pickup switched to delivery *before* the next movement. The
+	# terrace remains locked throughout; movement must not trigger the update.
+	for i in 3:
+		await process_frame
+	_check_sheet()
 	var ok := await super._follow(points, allow_gate_stop)
 	for i in 3:
 		await process_frame

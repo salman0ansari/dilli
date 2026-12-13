@@ -49,6 +49,11 @@ func _readiness() -> void:
 			_require(Geometry2D.is_point_in_polygon(inside, m._outline_game), "Hidden playable point")
 	else:
 		_require(not str(m._rows).contains("Palika") and m._notch.is_empty() and m._outline_game.is_empty(), "Terrace leaked into the original ring")
+	if terrace and m._terrace_state == "Locked" and has_park and has_gate:
+		_require(m._bill_at == street.missions.stops.get("central-park.south-path"), "Missing pickup on M")
+		_require(m._bill_label == "Handbill pickup" and m._bill_badge.is_finite(), "Missing pickup key")
+	else:
+		_require(not m._bill_at.is_finite() and not m._bill_badge.is_finite() and m._bill_label.is_empty(), "Unexpected handbill")
 	_require(m._rows[0].status == "Open", "B Block should always be open")
 	_require(m._rows[1].status == ("Open" if has_park else "Locked"), "Wrong park access")
 	_require(m._rows[2].status == ("Open" if has_gate else "Locked"), "Wrong Gate 1 access")
@@ -80,6 +85,13 @@ func _layout() -> void:
 		_require(not m._paper.get_rect().intersects(r), "Label overlaps geometry %d at %s" % [i, m.size])
 		for j in i:
 			_require(not m._labels[j].intersects(r), "Label overlap %d/%d at %s: %s %s" % [i, j, m.size, r, m._labels[j]])
+	if m._bill_at.is_finite():
+		var icon: Vector2 = m._bill_badge
+		_require(Rect2(Vector2.ZERO, m._paper.size).grow(-10.0).has_point(icon), "Handbill clipped")
+		_require(icon.distance_to(m._project(m._pos)) >= 22.99, "Handbill hides the player")
+		_require(m._labels[0].end.x < m._you_center().x - 12.0, "Handbill title overlaps heading")
+		for badge in m._badges:
+			_require(icon.distance_to(badge) >= 20.99, "Handbill covers a number")
 	var b: Rect2 = m._bounds
 	var nw: Vector2 = m._project(b.position)
 	var se: Vector2 = m._project(b.end)
