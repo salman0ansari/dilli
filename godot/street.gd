@@ -55,6 +55,7 @@ func _ready() -> void:
 				mapped_data = data_value
 				bind_exterior(data_value)
 				preload("res://arcade_exits.gd").install(self, data_value)
+				preload("res://a_block.gd").new().install(self, data_value, mapped_surfaces)
 				scene_name = "CONNAUGHT PLACE / B BLOCK"
 				if data_value.get("anchors") is Dictionary:
 					scene_name = "CONNAUGHT PLACE / PUBLIC EXTERIOR"

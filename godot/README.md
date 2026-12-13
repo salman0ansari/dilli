@@ -131,6 +131,8 @@ enabled. Shop displays are original dressing, not reproductions of real shops.
 The [A and B Block exit signs](../docs/arcade-exits.md) point through
 the colonnades toward Inner Circle. Both crossings are reachable before
 taking an errand.
+Look back from the A Block forecourt to see the
+[arched fanlight and folding shutters](../docs/a-block.md).
 
 ![Looking back from the planted Central Park path toward the arcade](../docs/screenshots/central-park-planting.webp)
 
