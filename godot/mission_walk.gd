@@ -3,7 +3,10 @@ extends Node3D
 ## this host only binds mapped areas and checks the player's physical position.
 
 const Boundary := preload("res://mission_boundary.gd")
+const WalkGuide := preload("res://walk_guide.gd")
 const STORY_RADIUS := 2.35
+const NO_ROUTE := "No clear route from here"
+const APPROACH := "Move closer to the meeting point."
 const STARTER := "b-block"
 const PARK := "central-park"
 const METRO := "rajiv-chowk"
@@ -12,6 +15,8 @@ const PROFILE := "user://dilli-progression-v1.txt"
 const TITLES := {PARK: "Central Park", METRO: "Rajiv Chowk Gate 1 exterior"}
 const PREREQUISITES := {PARK: "Noor’s lost sketchbook", METRO: "Prints for the park"}
 
+var walking := WalkGuide.new()
+var _aligned := false
 var zones: Dictionary = {}
 var stops: Dictionary = {}
 var availability := "starter"
@@ -63,11 +68,12 @@ func attach(data: Dictionary, player: CharacterBody3D, hud: CanvasLayer) -> void
 		return
 	var filename := "dilli-missions.exe" if OS.get_name() == "Windows" else "dilli-missions"
 	executable_path = ProjectSettings.globalize_path("res://bin/" + filename)
+	walking.attach(player.get_parent() as Node3D, data, zones)
 	_make_labels(hud)
 	var response := _call_bridge("status")
 	if not response.is_empty():
 		state = response
-	present()
+	present(false)
 
 # Keep the legacy beacon for older exports. On the fitted exterior, the
 # physical sign supplies the station name; only show a distant mission hint.
@@ -132,11 +138,6 @@ func allow_walk(from: Vector3, to: Vector3) -> bool:
 func _position() -> Vector2:
 	return Vector2(walker.global_position.x, walker.global_position.z)
 
-func _bearing(vector: Vector2) -> String:
-	var degrees := rad_to_deg(atan2(vector.x, -vector.y))
-	var sectors := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
-	return sectors[posmod(roundi(degrees / 45.0), sectors.size())]
-
 func _current_stop() -> String:
 	var nearest := STORY_RADIUS
 	var actual := ""
@@ -155,7 +156,7 @@ func interact() -> void:
 		return
 	var actual := _current_stop()
 	if actual != next.get("stop"):
-		notice = "Move closer to the marked meeting point."
+		notice = APPROACH
 		present()
 		return
 	notice = ""
@@ -201,7 +202,7 @@ func _call_bridge(mode: String, tail: Array = []) -> Dictionary:
 
 func _make_labels(hud: CanvasLayer) -> void:
 	status_label = Label.new()
-	status_label.position = Vector2(14, 43)
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	status_label.add_theme_font_size_override("font_size", 17)
 	status_label.add_theme_color_override("font_color", Color(0.98, 0.97, 0.94))
@@ -209,6 +210,13 @@ func _make_labels(hud: CanvasLayer) -> void:
 	status_label.add_theme_constant_override("shadow_offset_x", 1)
 	status_label.add_theme_constant_override("shadow_offset_y", 2)
 	hud.add_child(status_label)
+	status_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	status_label.offset_left = 14.0
+	status_label.offset_right = -14.0
+	var title := hud.get_node_or_null("PlaceCaption") as Label
+	if title != null:
+		title.resized.connect(_layout_hud.bind(title))
+	_layout_hud(title)
 	marker = Label3D.new()
 	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	marker.pixel_size = 0.005
@@ -218,7 +226,34 @@ func _make_labels(hud: CanvasLayer) -> void:
 	marker.visible = false
 	add_child(marker)
 
-func present() -> void:
+func _layout_hud(title: Label) -> void:
+	var top := 43.0
+	if title != null:
+		top = maxf(top, title.position.y + title.size.y + 6.0)
+	status_label.offset_top = top
+	status_label.offset_bottom = top
+
+func _exit_tree() -> void:
+	walking.shutdown()
+
+func _turn_toward(offset: Vector2) -> String:
+	var forward := Vector2(-walker.global_basis.z.x, -walker.global_basis.z.z)
+	var angle := rad_to_deg(forward.angle_to(offset))
+	var magnitude := absf(angle)
+	# A close turn allows a wider angle. Once aligned let the player walk
+	# without flickering between a turn cue and "Straight ahead".
+	var remaining := maxf(offset.length(), 0.1)
+	var acquire := clampf(rad_to_deg(atan(0.12 / remaining)), 2.0, 5.0)
+	var release := clampf(rad_to_deg(atan(0.40 / remaining)), 4.0, 14.0)
+	_aligned = magnitude < (release if _aligned else acquire)
+	if _aligned:
+		return "Straight ahead"
+	if magnitude > 150.0:
+		return "Turn around"
+	var side := "right" if angle > 0.0 else "left"
+	return ("Bear " if magnitude < 55.0 else "Turn ") + side
+
+func present(allow_guidance: bool = true) -> void:
 	if status_label == null:
 		return
 	var next: Variant = state.get("next")
@@ -244,16 +279,33 @@ func present() -> void:
 		var actual: Vector2 = stops[next.stop]
 		var offset := actual - _position()
 		var distance := offset.length()
-		var compass := _bearing(offset)
-		if distance <= STORY_RADIUS:
-			lines.append("E · " + str(next.prompt))
-		elif state.get("active") is String:
-			lines.append("%s · %d m %s" % [next.prompt, roundi(distance), compass])
-		else:
-			lines.append("Optional · %s · %d m %s" % [next.mission, roundi(distance), compass])
 		marker.position = Vector3(actual.x, 2.25, actual.y)
 		marker.text = "E · TALK" if distance <= STORY_RADIUS else "◆"
-		marker.visible = distance <= 70.0
+		if not _is_open(_zone_at(actual)):
+			# An unavailable stop never earns a marker, even at talk range.
+			if state.get("active") is String:
+				lines.append(NO_ROUTE)
+		elif distance <= STORY_RADIUS:
+			if notice == APPROACH:
+				notice = ""
+			lines.append("E · " + str(next.prompt))
+			marker.visible = true
+		elif state.get("active") is String and allow_guidance:
+			lines.append(str(next.prompt))
+			var hint := walking.hint(_position(), actual, _is_open(PARK), _is_open(METRO))
+			if not hint.is_empty():
+				var leg: Vector2 = hint.at - _position()
+				var distance_hint := "%s · %d m" % [_turn_toward(leg), ceili(leg.length())]
+				if not hint.direct:
+					distance_hint += "  /  %d m to go" % ceili(hint.metres)
+				lines.append(distance_hint)
+				marker.visible = hint.direct and distance <= 24.0
+			elif not walking.pending():
+				lines.append(NO_ROUTE)
+		elif state.get("active") is String:
+			lines.append(str(next.prompt))
+		elif distance < 14.0:
+			lines.append("Optional · %s · B Block arcade" % next.mission)
 	else:
 		marker.visible = false
 	if notice != "":

@@ -86,7 +86,8 @@ func _ready() -> void:
 func show_credit() -> CanvasLayer:
 	var hud := CanvasLayer.new()
 	var label := Label.new()
-	label.position = Vector2(14, 14)
+	label.name = "PlaceCaption"
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", 14)
 	label.add_theme_color_override("font_color", Color.WHITE)
 	label.add_theme_color_override("font_shadow_color", Color(0.03,0.03,0.03,0.94))
@@ -105,7 +106,26 @@ func show_credit() -> CanvasLayer:
 			label.text += " / illustrative glazing"
 	hud.add_child(label)
 	add_child(hud)
+	label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	label.offset_left = 14.0
+	label.offset_right = -14.0
+	label.offset_top = 14.0
+	label.offset_bottom = 14.0
+	# Preserve the desktop caption verbatim. Stack the source credit once
+	# and list all active illustrative features together on small screens.
+	var parts := label.text.split(" / illustrative ")
+	var compact := parts[0].replace(" / ©", "\n©")
+	if parts.size() > 1:
+		compact += "\nIllustrative: " + ", ".join(parts.slice(1))
+	var resize_caption := _fit_caption.bind(label, label.text, compact)
+	label.resized.connect(resize_caption)
+	resize_caption.call()
 	return hud
+
+func _fit_caption(label: Label, wide: String, compact: String) -> void:
+	var target := compact if label.size.x < 540.0 else wide
+	if label.text != target:
+		label.text = target
 
 func light_street(use_illustrative_sky := false) -> void:
 	var env := Environment.new()
