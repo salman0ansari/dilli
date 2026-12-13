@@ -31,6 +31,10 @@ touching surfaces, particularly under the arcade. The comparison below
 disables mesh attribute compression **on both inputs**. It measures layout,
 not the speed of the default compressed installation.
 
+The counts, hashes, and timing observations below describe the archived
+benchmark before the fitted arcade door mounts were added. Current exports
+include the extra fittings in both layouts. See [door fittings](arcade-displays.md#door-fittings).
+
 ## How the layout works
 
 - A deterministic 48 m XZ grid is relative to the fitted circle centre.
