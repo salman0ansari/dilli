@@ -55,10 +55,18 @@ No traffic, real car locations or access rules are inferred.
 
 ## Native rendering checkpoint
 
-![The mapped Connaught Place arcade, with procedural shop displays and the optional mission prompt](../docs/screenshots/connaught-place-ring.webp)
+![The Connaught Place arcade and its reconstructed curb, with illustrative trees and parked cars](../docs/screenshots/connaught-place-curbside.webp)
 
-Earlier native Forward+ capture of the Godot build, before the concrete, paving, sandstone, timber and grass materials were rebuilt. The original displays are set
-dressing, not reproductions of real stores. [Mapped tree checkpoint](../docs/screenshots/connaught-place-trees.webp) shows a tree mesh at its OpenStreetMap position. [Earlier B Block capture](../docs/screenshots/connaught-place-b-block.webp).
+Native Godot Forward+ preview with optional illustrative cars and planting
+enabled. Shop displays are original dressing, not reproductions of real shops.
+
+[See the in-game Gate 1 exterior after unlocking it](../docs/screenshots/rajiv-chowk-gate-1.webp).
+The bilingual sign is fitted wayfinding for the recreation. No station interior
+or current real-world access is implied.
+
+Earlier checkpoints: [arcade](../docs/screenshots/connaught-place-ring.webp),
+[mapped tree](../docs/screenshots/connaught-place-trees.webp),
+and [B Block](../docs/screenshots/connaught-place-b-block.webp).
 
 The colonnade is modeled to fit public footprints. Unknown building heights,
 unsurveyed façade details, park openings and the Gate 1 approach have fitted
