@@ -9,6 +9,7 @@ const StreetTrees = preload("res://trees.gd")
 const ParkedCars = preload("res://parked.gd")
 
 var missions: Node3D
+var pocket_map: Control
 var mapped_data: Dictionary = {}
 var camera: Camera3D
 var walker: CharacterBody3D
@@ -495,6 +496,20 @@ func start_walker(at: Vector3) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if walker == null:
+		return
+	if event is InputEventKey and not event.echo and (event.physical_keycode == KEY_M or event.keycode == KEY_M):
+		if event.pressed and missions != null and mapped_data.has("bounds"):
+			if pocket_map == null:
+				# Only allocate and parse the pocket map when requested.
+				var sheet := CanvasLayer.new()
+				sheet.layer = 2
+				add_child(sheet)
+				pocket_map = load("res://pocket_map.gd").new() as Control
+				sheet.add_child(pocket_map)
+				pocket_map.attach(mapped_data, walker, missions)
+			pocket_map.open_map()
+		elif pocket_map != null:
+			pocket_map.close_map()
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		captured = true

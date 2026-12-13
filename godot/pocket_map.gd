@@ -1,0 +1,292 @@
+extends Control
+## Hold-to-read local diagram. Only the existing game scene supplies data.
+## Geometry is prepared once, and the marker layer sleeps when closed.
+const PAPER := Color("fff9e7")
+const INK := Color("182e36")
+const MUTED := Color("425762")
+const VERMILION := Color("a33320")
+const BLUE := Color("005caf")
+const GROUND := Color("f1ead7")
+const TREES := Color("a6cbb2")
+const BLOCK := Color("b1aa99")
+const PARK := "central-park"
+const GATE := "rajiv-chowk"
+const NO_POINT := Vector2(INF, INF)
+
+var _body: CharacterBody3D
+var _jobs: Node3D
+var _hud: Label
+var _bounds: Rect2
+var _blocks: Array[PackedVector2Array] = []
+var _parks: Array[PackedVector2Array] = []
+var _yards: Array[PackedVector2Array] = []
+var _places := PackedVector2Array()
+var _paper := Control.new()
+var _pins := Control.new()
+var _card: Rect2
+var _key: Rect2
+var _tight := false
+var _rows: Array[Dictionary] = []
+var _pos: Vector2
+var _heading: Vector2
+var _park_state := ""
+var _gate_state := ""
+var _labels: Array[Rect2] = []
+var _badges := PackedVector2Array()
+
+func _point(pair: Variant) -> Vector2:
+	if pair is Array and pair.size() == 2 and (pair[0] is float or pair[0] is int) and (pair[1] is float or pair[1] is int):
+		return Vector2(pair[0], pair[1])
+	return NO_POINT
+
+func _outline(raw: Variant) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	if raw is Array and raw.size() >= 3:
+		for pair: Variant in raw:
+			var p := _point(pair)
+			if not p.is_finite():
+				return PackedVector2Array()
+			points.append(p)
+	if points.size() < 3:
+		return PackedVector2Array()
+	var box := Rect2(points[0], Vector2.ZERO)
+	for p in points:
+		box = box.expand(p)
+	if not box.intersects(_bounds) or Geometry2D.triangulate_polygon(points).is_empty():
+		return PackedVector2Array()
+	return points
+
+func attach(data: Dictionary, body: CharacterBody3D, jobs: Node3D) -> void:
+	name = "PocketMap"
+	_body = body
+	_jobs = jobs
+	var b: Array = data.bounds
+	_bounds = Rect2(b[0], b[1], b[2] - b[0], b[3] - b[1])
+	for group in ["buildings", "parks"]:
+		for shape in data.get(group, []):
+			var ring := _outline(shape.get("outer"))
+			if ring.is_empty():
+				continue
+			if group == "buildings":
+				_blocks.append(ring)
+			else:
+				_parks.append(ring)
+			for raw in shape.get("holes", []):
+				var hole := _outline(raw)
+				if not hole.is_empty():
+					_yards.append(hole)
+	var flag := NO_POINT
+	for landmark in data.get("landmarks", []):
+		if landmark.get("category") == "flagpole" and landmark.get("geometry") == "fitted":
+			var p := _point(landmark.get("at"))
+			if p.is_finite() and _jobs._zone_at(p) == PARK:
+				flag = p
+				break
+	_places.append(_jobs.stops.get("b-block.arcade", NO_POINT))
+	_places.append(_jobs.stops.get("central-park.path", NO_POINT))
+	_places.append(_point(data.get("approaches", {}).get(GATE, {}).get("at")))
+	_places.append(flag)
+
+	mouse_filter = MOUSE_FILTER_IGNORE
+	custom_minimum_size = Vector2(320.0, 240.0)
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	for child in [_paper, _pins]:
+		child.mouse_filter = MOUSE_FILTER_IGNORE
+		add_child(child)
+	_paper.clip_contents = true
+	_paper.draw.connect(_draw_plan)
+	_pins.draw.connect(_draw_pins)
+	resized.connect(_layout)
+	_hud = jobs.status_label
+	if _hud != null:
+		_hud.item_rect_changed.connect(_layout)
+	get_window().focus_exited.connect(close_map)
+	close_map()
+
+func open_map() -> void:
+	show()
+	set_process(true)
+	_layout()
+	_refresh(true)
+
+func close_map() -> void:
+	hide()
+	set_process(false)
+
+func _process(_delta: float) -> void:
+	_refresh(false)
+
+func _access(id: String, place: int) -> String:
+	if not _places[place].is_finite() or not _jobs.zones.has(id):
+		return "Unavailable"
+	match _jobs.state.get("access", {}).get(id):
+		"unlocked": return "Open"
+		"locked": return "Locked"
+	return "Unavailable"
+
+func _refresh(force: bool) -> void:
+	var park := _access(PARK, 1)
+	var gate := _access(GATE, 2)
+	if force or park != _park_state or gate != _gate_state:
+		_park_state = park
+		_gate_state = gate
+		_rows = [
+			{"place": "B Block arcade", "status": "Open"},
+			{"place": "Central Park", "status": park},
+			{"place": "Gate 1 exterior", "status": gate},
+		]
+		if park == "Open" and _places[3].is_finite():
+			_rows.append({"place": "National flag", "status": "Central Park"})
+		queue_redraw()
+		_paper.queue_redraw()
+		_pins.queue_redraw()
+	var p := Vector2(_body.global_position.x, _body.global_position.z)
+	var forward := -_body.global_basis.z
+	var direction := Vector2(forward.x, forward.z).normalized()
+	if force or p != _pos or direction != _heading:
+		_pos = p
+		_heading = direction
+		_pins.queue_redraw()
+
+func _layout() -> void:
+	if not visible:
+		return
+	# Leave the actual wrapped job prompt intact. When the two views cannot
+	# fit together, use an opaque sheet with its own attribution while held.
+	var top := 180.0
+	if is_instance_valid(_hud):
+		top = maxf(top, _hud.get_rect().end.y + 10.0)
+	var margin := 18.0 if size.x >= 560.0 else 8.0
+	var full := size.y < 430.0 or size.y - top - margin < 228.0
+	if full:
+		margin = 0.0
+	var w := size.x if full else minf(size.x - 2.0 * margin, 536.0)
+	var h := size.y if full else minf(326.0, size.y - top - margin)
+	_card = Rect2(size.x - margin - w, size.y - margin - h, w, h)
+	_tight = w < 460.0 or h < 286.0
+	var gap := 10.0 if _tight else 16.0
+	var title := 34.0 if _tight else 44.0
+	var foot := 26.0 if _tight else 33.0
+	var area := Rect2(_card.position + Vector2(gap, title), Vector2(w - gap * 2.0, h - title - foot))
+	var key_width := 132.0 if _tight else 190.0
+	var edge := floorf(minf(area.size.y, area.size.x - key_width - gap))
+	_paper.position = (area.position + Vector2(0.0, (area.size.y - edge) * 0.5)).round()
+	_paper.size = Vector2.ONE * edge
+	_pins.position = _paper.position
+	_pins.size = _paper.size
+	_key = Rect2(area.position + Vector2(edge + gap, 0.0), area.size - Vector2(edge + gap, 0.0))
+	queue_redraw()
+	_paper.queue_redraw()
+	_pins.queue_redraw()
+
+func _scale() -> float:
+	return (_paper.size.x - 24.0) / maxf(_bounds.size.x, _bounds.size.y)
+
+func _project(p: Vector2) -> Vector2:
+	return _paper.size * 0.5 + (p - _bounds.get_center()) * _scale()
+
+func _draw_plan() -> void:
+	var area := Rect2(Vector2.ZERO, _paper.size)
+	_paper.draw_rect(area, GROUND)
+	var scale := _scale()
+	_paper.draw_set_transform(_project(Vector2.ZERO), 0.0, Vector2.ONE * scale)
+	# Only the gate polygon in the mission host changes access, not other lawns.
+	var park: PackedVector2Array = _jobs.zones.get(PARK, PackedVector2Array())
+	for poly in _parks:
+		var opened := _park_state == "Open" and poly == park
+		_paper.draw_colored_polygon(poly, TREES if opened else Color("c5ccbe"))
+	for poly in _blocks:
+		_paper.draw_colored_polygon(poly, BLOCK)
+	for poly in _yards:
+		_paper.draw_colored_polygon(poly, GROUND)
+	_paper.draw_set_transform(Vector2.ZERO)
+	_paper.draw_rect(area.grow(-0.5), Color("8d978d"), false, 1.0)
+
+func _text(at: Vector2, value: String, px: int, color: Color, right := false) -> void:
+	var font := get_theme_default_font()
+	var width := font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var baseline := (at - Vector2(width if right else 0.0, 0.0)).round()
+	draw_string(font, baseline, value, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+	_labels.append(Rect2(baseline - Vector2(0.0, font.get_ascent(px)), Vector2(width, font.get_height(px))))
+
+func _badge(on: Control, point: Vector2, index: int, radius: float) -> void:
+	var locked: bool = _rows[index].status in ["Locked", "Unavailable"]
+	var ink := MUTED if locked else VERMILION
+	on.draw_circle(point, radius + 1.5, PAPER, true, -1.0, true)
+	on.draw_circle(point, radius, ink, true, -1.0, true)
+	var px := 12 if _tight else 14
+	var font := get_theme_default_font()
+	var text := str(index + 1)
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var baseline := (point + Vector2(-0.5 * width, 0.5 * (font.get_ascent(px) - font.get_descent(px)))).round()
+	on.draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, PAPER)
+
+func _arrow(on: Control, at: Vector2, heading: Vector2) -> void:
+	var cross := heading.orthogonal()
+	var tip := at + heading * 10.0
+	var back := at - heading * 7.0
+	var outline := PackedVector2Array([tip, back + cross * 6.5, at - heading * 3.5, back - cross * 6.5, tip])
+	on.draw_polyline(outline, Color.WHITE, 3.0, true)
+	outline.resize(4)
+	on.draw_colored_polygon(outline, BLUE)
+
+func _draw() -> void:
+	_labels.clear()
+	var x := _card.position.x + (10.0 if _tight else 16.0)
+	var end := _card.end.x - (10.0 if _tight else 16.0)
+	var y := _card.position.y
+	draw_rect(_card.grow(2.0), Color(0.0, 0.0, 0.0, 0.32))
+	draw_rect(_card, PAPER)
+	draw_rect(Rect2(_card.position, Vector2(_card.size.x, 3.0)), VERMILION)
+	var top := y + (24.0 if _tight else 31.0)
+	_text(Vector2(x, top), "CONNAUGHT PLACE", 16 if _tight else 20, INK)
+	_text(Vector2(end, top), "N", 14, INK, true)
+	var north := Vector2(end - 23.0, top - 6.0)
+	draw_line(north + Vector2.DOWN * 7.0, north + Vector2.UP * 5.0, INK, 2.0)
+	draw_polyline(PackedVector2Array([north + Vector2(-4.0, -1.0), north + Vector2.UP * 6.0, north + Vector2(4.0, -1.0)]), INK, 2.0, true)
+	var key_x := _key.position.x
+	var dy := minf(52.0, (_key.size.y - 22.0) / float(_rows.size()))
+	var row_y := _key.position.y + 13.0
+	_text(Vector2(key_x + 26, row_y + 1), "You", 13 if _tight else 15, BLUE)
+	row_y += 10.0 + dy * 0.5
+	for i in _rows.size():
+		var here := Vector2(key_x + 10.0, row_y)
+		_badge(self, here, i, 8.0 if _tight else 10.0)
+		_text(here + Vector2(16.0, -3.0 if _tight else -4.0), _rows[i].place, 13 if _tight else 16, INK)
+		_text(here + Vector2(16.0, 14.0 if _tight else 17.0), _rows[i].status, 12 if _tight else 14, MUTED)
+		row_y += dy
+	var bottom := _card.end.y - (8.0 if _tight else 11.0)
+	_text(Vector2(x, bottom), "© OpenStreetMap contributors", 12 if _tight else 13, MUTED)
+	_text(Vector2(end, bottom), "Release M", 12 if _tight else 13, INK, true)
+
+func _draw_pins() -> void:
+	_badges.clear()
+	var player := _project(_pos)
+	var radius := 8.0 if _tight else 10.0
+	var safe := Rect2(Vector2.ZERO, _pins.size).grow(-radius - 2.0)
+	var angles := [-0.35, 0.65, 2.95, 0.15]
+	for i in _rows.size():
+		var point := _places[i]
+		if not point.is_finite() or not _bounds.has_point(point) or _rows[i].status == "Unavailable":
+			_badges.append(NO_POINT)
+			continue
+		var target := _project(point)
+		# Short leader stubs only. Keep each number clear of the live heading.
+		var badge := target
+		for k in 12:
+			var test := target + Vector2.from_angle(angles[i] + k * PI / 6.0) * (radius + 14.0)
+			if not safe.has_point(test) or test.distance_to(player) < radius + 12.0:
+				continue
+			var clear := true
+			for other in _badges:
+				if test.distance_to(other) < 2.0 * radius + 4.0:
+					clear = false
+			if clear:
+				badge = test
+				break
+		_badges.append(badge)
+		_pins.draw_line(target, badge, INK, 1.5, true)
+		_pins.draw_circle(target, 2.3, INK, true, -1.0, true)
+		_badge(_pins, badge, i, radius)
+	_arrow(_pins, player, _heading)
+	_arrow(_pins, _key.position + Vector2(10.0, 10.0) - _pins.position, _heading)

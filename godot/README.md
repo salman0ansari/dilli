@@ -32,6 +32,13 @@ economy and save system. No existing game saves are modified by Godot.
 **Controls:** WASD walks, Shift runs, arrows look, click captures the mouse,
 E interacts at a marked meeting point, and Esc releases the mouse or quits.
 
+Hold **M** for a north-up pocket map. The blue arrow shows your current
+in-game position and facing. Numbers match the key, which names each public
+area and says whether it’s open or locked. The flag appears on the map after
+Central Park opens. Release M or switch windows to dismiss the map. Walking and
+looking around still work while it’s open, even when the map fills a small
+window. It doesn’t start a mission, plot routes, or write a save.
+
 The B Block arcade is open right away. Solve Noor's sketchbook errand to
 open the Central Park recreation, then complete the prints delivery to unlock
 the fitted Rajiv Chowk Gate 1 **exterior approach**. Once unlocked, either
@@ -106,6 +113,24 @@ The test walks the exported streets with the normal CharacterBody collisions,
 checks both gates, interacts through the game input handler, and reloads the saved
 state. It should end with `DILLI_TEST_MAPPED_MISSION_ROUTE_OK`.
 
+To test the pocket map in a prepared Linux build, use a fresh profile:
+
+```sh
+qa="$(mktemp -d)"
+(
+  export XDG_DATA_HOME="$qa/data" XDG_CONFIG_HOME="$qa/config" XDG_CACHE_HOME="$qa/cache"
+  godot --headless --path godot --fixed-fps 240 --script res://tests/pocket_map.gd &&
+  godot --headless --path godot --fixed-fps 240 --script res://tests/pocket_map.gd -- --map-journey &&
+  godot --headless --path godot --fixed-fps 240 --script res://tests/pocket_map.gd -- --map-unlocked
+)
+```
+
+The first and last checks cover the map before and after the unlocks, including
+320 × 240 layout, camera input, focus loss, and unchanged progress. The middle
+one repeats the physical journey with M held, using the normal mission hand-ins.
+
 [Maps, material rights, and accuracy limits](../docs/real-world-source.md)
 
 For the separate opt-in background actor, see [the local pedestrian preview](PEDESTRIAN.md).
+
+![Pocket map after unlocking Central Park and the Gate 1 exterior](../docs/screenshots/connaught-place-pocket-map.webp)
