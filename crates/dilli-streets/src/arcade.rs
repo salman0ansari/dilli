@@ -1,6 +1,6 @@
 //! An arcade is fitted to the supplied vertices, never to an ideal circle.
 use super::geo::{self, v, xz};
-use super::mesh::{Builder, Dice, V};
+use super::mesh::{Builder, Dice, V, linear};
 use super::{Material, Material::*, Point, Scene};
 use serde_json::{Value, json};
 
@@ -207,6 +207,32 @@ fn upper_window(b: &mut Builder, f: Frame, w: f32, h: f32, style: u32) {
         V(width + 0.18, 1.91, 0.10),
     );
     f.face(b, Glass, glass, V(0., cy, 0.081), width, 1.69);
+    // Stagger the blind heights deterministically without consuming any
+    // extra samples from the street's layout stream.
+    if style & 7 < 4 {
+        let shade_h = [0.18, 0.31, 0.58, 0.77][((style >> 4) & 3) as usize];
+        let shade = [0x827664, 0x6a726a, 0x656767, 0x998d77][((style >> 6) & 3) as usize];
+        let side = if style & 0x100 == 0 { -1. } else { 1. };
+        let y = cy + 0.84;
+        f.face(
+            b,
+            Concrete,
+            shade,
+            V(width * 0.25 * side, y - shade_h * 0.5, 0.09),
+            width * 0.49,
+            shade_h,
+        );
+        for j in 1..=(shade_h / 0.080) as u32 {
+            f.face(
+                b,
+                Steel,
+                0x414641,
+                V(width * 0.25 * side, y - 0.079 * j as f32, 0.097),
+                width * 0.49,
+                0.014,
+            );
+        }
+    }
     for i in 0..=4 {
         let x = width * (i as f32 * 0.25 - 0.5);
         let a = if i % 2 == 0 { 0.069 } else { 0.036 };
@@ -231,22 +257,48 @@ fn upper_window(b: &mut Builder, f: Frame, w: f32, h: f32, style: u32) {
             V(width + 0.30, 0.10, 0.24),
         );
     }
-    // A perforated spandrel, rendered as shaded diamond-shaped recesses.
-    let count = ((width + 0.05) / 0.157).round() as u32;
+    // The upper spandrel is fitted, not an individually surveyed jali.
+    // Eight-sided shadow recesses read at street scale; the upper and lower
+    // edges of the recess use different tints to give the screen depth.
+    let count = (width / 0.218).round().max(3.) as usize;
     let right = V::Y.cross(f.normal);
+    let batch = &mut b.batches[Concrete as usize];
     for row in 0..3 {
-        for col in 0..count {
-            let x = width * ((col as f32 + 0.5 + (row % 2) as f32 * 0.45) / count as f32 - 0.5);
-            let p = f.at(x, cy - 1.15 - row as f32 * 0.141, 0.026);
-            b.panel(
-                Concrete,
-                0x777872,
-                p,
-                (right + V::Y) * 0.061,
-                (V::Y - right) * 0.061,
-            );
+        for col in 0..count - (row % 2) {
+            let x = width * ((col as f32 + 0.5 + (row % 2) as f32 * 0.5) / count as f32 - 0.5);
+            let p = f.at(x, cy - 1.16 - row as f32 * 0.163, 0.036);
+            let base = batch.positions.len() as u32;
+            for [dx, dy] in [
+                [-0.71, -0.71],
+                [0., -1.],
+                [0.71, -0.71],
+                [1., 0.],
+                [0.71, 0.71],
+                [0., 1.],
+                [-0.71, 0.71],
+                [-1., 0.],
+            ] {
+                let tint = if dy > 0. { 0x383c3b } else { 0x797d76 };
+                batch.vertex(
+                    p + right * (dx * 0.068) + V::Y * (dy * 0.064),
+                    f.normal,
+                    right,
+                    [x + dx * 0.03, dy * 0.03],
+                    linear(tint),
+                );
+            }
+            for k in 1..7 {
+                batch.indices.extend([base, base + k, base + k + 1]);
+            }
         }
     }
+    f.block(
+        b,
+        Plaster,
+        0xf1efe2,
+        V(0., cy - 1.672, 0.048),
+        V(width + 0.17, 0.105, 0.192),
+    );
 }
 
 pub(super) fn arcade_detail(
@@ -302,6 +354,28 @@ pub(super) fn arcade_detail(
                 col,
                 [a + na * from, a + na * to, c + nc * to, c + nc * from].map(|p| p + V::Y * h),
             );
+        }
+        // Slabbed apron behind the fitted parking asphalt. Draw joints
+        // slightly lower than the asphalt, not over it, at map overlaps.
+        if len > 1.4 && (na - nc).length() < 0.8 {
+            let strip = |u: f32, t: f32| a + (c - a) * t + (na * (1. - t) + nc * t) * u;
+            let at = |u0: f32, u1: f32, t0: f32, t1: f32, y: f32| {
+                [strip(u0, t0), strip(u1, t0), strip(u1, t1), strip(u0, t1)].map(|p| p + V::Y * y)
+            };
+            geo::paving(b, Concrete, 0xd9d6c9, at(4.45, 12.25, 0., 1., -0.012));
+            for z in [4.62, 7.36, 10.09] {
+                geo::paving(b, Concrete, 0x77756e, at(z, z + 0.017, 0., 1., -0.008));
+            }
+            let slabs = (len / 2.9).round().max(1.) as usize;
+            for k in 0..slabs {
+                let t = k as f32 / slabs as f32;
+                geo::paving(
+                    b,
+                    Concrete,
+                    0x726f68,
+                    at(4.48, 12.25, t, t + 0.017 / len, -0.008),
+                );
+            }
         }
         // Ground and raised kerb are distinct surfaces. Join them, including
         // the sides of radial recesses, so the pavement never floats.
@@ -434,7 +508,7 @@ pub(super) fn arcade_detail(
     }
     if label == Some("B Block") || scene.camera.is_none() {
         let eye = arc.sample(length * 0.116).at(0., 1.65, 8.4);
-        let look = arc.sample(length * 0.215).at(0., 3.20, 0.1);
+        let look = arc.sample(length * 0.215).at(0., 3.10, 3.45);
         scene.camera = Some((eye.array(), look.array()));
     }
     json!({"method":"fitted_to_source_rim","arc_length_m":length,"columns":columns,

@@ -7,12 +7,15 @@
 
 mod arcade;
 mod architecture;
+mod curb;
 mod evidence;
 pub mod export;
 mod geo;
 mod mesh;
 mod park;
+mod parking;
 mod public_realm;
+mod wayfinding;
 
 use mesh::Builder;
 use serde::{Deserialize, Serialize};
@@ -233,6 +236,11 @@ struct Scene {
     parks: Vec<Value>,
     barriers: Vec<[Point; 2]>,
     paths: Vec<(String, Vec<Point>)>,
+    inner: Option<(Vec<Point>, f32)>,
+    entries: Vec<curb::Entry>,
+    junctions: Vec<(Point, f32)>,
+    fixtures: Vec<Value>,
+    bays: Vec<parking::Bay>,
     landmarks: Vec<Value>,
     anchors: BTreeMap<String, Value>,
     gate_one: Option<Point>,
@@ -352,7 +360,27 @@ pub fn build(map: &DistrictMap) -> Result<Street, String> {
     if bounds.iter().any(|v| !v.is_finite()) || bounds[0] >= bounds[2] || bounds[1] >= bounds[3] {
         return Err("invalid local walking bounds".into());
     }
+    let road = inner.filter(|f| f.kind == Kind::Road && f.hidden().is_none());
+    let mut junctions = Vec::new();
+    if let Some(road) = road {
+        for f in map
+            .features
+            .iter()
+            .filter(|f| f.kind == Kind::Road && f.hidden().is_none() && f.id != curb::INNER)
+        {
+            for &p in &f.points {
+                if road.points.contains(&p) {
+                    junctions.push((p, public_realm::road_width(f).0 * 0.5 + 0.6));
+                }
+            }
+        }
+    }
     let mut scene = Scene {
+        inner: road.map(|f| (geo::line(&f.points), public_realm::road_width(f).0 * 0.5)),
+        entries: curb::entries(map),
+        junctions,
+        fixtures: Vec::new(),
+        bays: Vec::new(),
         b: Builder::new(),
         center,
         buildings: Vec::new(),
@@ -395,20 +423,13 @@ pub fn build(map: &DistrictMap) -> Result<Street, String> {
         [center[0], 1.65, center[1]],
         [center[0], 1.65, center[1] - 10.],
     ));
-    let batches: Vec<_> = scene
-        .b
-        .batches
-        .into_iter()
-        .filter(|m| !m.indices.is_empty())
-        .collect();
-    let materials: Vec<_> = batches.iter().map(|b| b.material.name()).collect();
     let mut trees: Vec<_> = scene.mapped_trees.iter().map(|(p, _)| *p).collect();
     let mut tree_sites: Vec<_> = scene
         .mapped_trees
         .iter()
         .map(|(at, id)| json!({"at":at,"source_id":id,"placement":"mapped_point"}))
         .collect();
-    for p in scene.trees {
+    for &p in &scene.trees {
         // Generated decoration must not intrude on a path, a recessed walk,
         // or another fixture. Never move an actual mapped tree to make room.
         let crowded = scene.b.obstacles.iter().any(|&[x, z, u, w]| {
@@ -442,7 +463,16 @@ pub fn build(map: &DistrictMap) -> Result<Street, String> {
         trees.push(p);
         tree_sites.push(json!({"at":p,"placement":"estimated_landscaping"}));
     }
+    let parking_sites = parking::select(&mut scene, map, &trees);
+    let batches: Vec<_> = scene
+        .b
+        .batches
+        .into_iter()
+        .filter(|m| !m.indices.is_empty())
+        .collect();
+    let materials: Vec<_> = batches.iter().map(|b| b.material.name()).collect();
     let manifest = json!({
+        "crossings":scene.entries,"fixtures":scene.fixtures,"parking_sites":parking_sites,
         "schema":1,"name":map.name,"origin":map.origin,"source":map.source,"attribution":map.attribution,
         "units":"metres","axis":"X east, Y up, Z south","camera":camera,"target":target,
         "bounds":bounds,"circle_center":center,"obstacles":scene.b.obstacles,"buildings":scene.buildings,"parks":scene.parks,"barriers":scene.barriers,

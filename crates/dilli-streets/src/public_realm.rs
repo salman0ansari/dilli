@@ -1,7 +1,7 @@
 //! Public surfaces use the supplied polylines, not an invented street grid.
 use super::geo::{self, lateral, paving, v, xz};
 use super::mesh::V;
-use super::{Bounds, Feature, Kind, Material::*, Scene};
+use super::{Bounds, Feature, Kind, Material::*, Scene, curb, parking, wayfinding};
 use serde_json::{Value, json};
 
 pub(super) fn base(scene: &mut Scene, extent: Bounds) {
@@ -15,7 +15,7 @@ pub(super) fn base(scene: &mut Scene, extent: Bounds) {
     );
 }
 
-fn road_width(f: &Feature) -> (f32, &'static str) {
+pub(super) fn road_width(f: &Feature) -> (f32, &'static str) {
     if let Some(n) = f.metres("width").filter(|w| *w <= 70.) {
         return (n, "tagged_width");
     }
@@ -75,6 +75,7 @@ pub(super) fn road(scene: &mut Scene, f: &Feature) -> Result<Value, String> {
                 start + lateral,
             ]
             .map(xz);
+            wayfinding::gate(scene, end, along, width)?;
             scene.approaches.insert(
                 "rajiv-chowk".into(),
                 json!({
@@ -87,12 +88,17 @@ pub(super) fn road(scene: &mut Scene, f: &Feature) -> Result<Value, String> {
         }
     }
     let walk = f.kind == Kind::Path;
-    let crossing = f.tag("footway") == "crossing";
+    let crossing = walk && f.tag("footway") == "crossing";
+    let painted = curb::painted(f);
+    let fitted_parking = parking::fit(scene, f, &path, width);
+    if f.kind == Kind::Road && f.id == curb::INNER {
+        curb::edges(scene, &path, width * 0.5);
+    }
     let mark = f.metres("lanes").unwrap_or(1.).round().clamp(1., 10.) as u32;
     let (mat, y) = if walk {
         (Pavers, 0.025)
     } else {
-        (Asphalt, 0.006)
+        (Asphalt, if f.id == curb::INNER { 0.012 } else { 0.006 })
     };
     let mut distance = 0.0_f32;
     for (i, pair) in path.windows(2).enumerate() {
@@ -108,7 +114,13 @@ pub(super) fn road(scene: &mut Scene, f: &Feature) -> Result<Value, String> {
             paving(
                 &mut scene.b,
                 mat,
-                0xf9f7f4,
+                if walk {
+                    0xf9f7f4
+                } else if fitted_parking {
+                    0xb8b7b2
+                } else {
+                    0xcdcec9
+                },
                 [
                     a - start * half,
                     a + start * half,
@@ -126,10 +138,12 @@ pub(super) fn road(scene: &mut Scene, f: &Feature) -> Result<Value, String> {
             if r - l > 0.012 {
                 let p = a + direction * ((l + r) * 0.5) + V::Y * 0.005;
                 if crossing {
-                    scene
-                        .b
-                        .panel(Enamel, 0xe9e6d5, p, normal * width, direction * (r - l));
-                } else {
+                    if painted && curb::paint_allowed(scene, f, p) {
+                        scene
+                            .b
+                            .panel(Enamel, 0xe9e6d5, p, normal * width, direction * (r - l));
+                    }
+                } else if !walk {
                     for lane in 1..mark {
                         let offset = width * (lane as f32 / mark as f32 - 0.5);
                         scene.b.panel(
@@ -144,31 +158,11 @@ pub(super) fn road(scene: &mut Scene, f: &Feature) -> Result<Value, String> {
             }
             cursor += period;
         }
-        if f.id == "way/23133486" {
-            // Centreline and bends are mapped. Kerb modules are fitted.
-            let count = (length / 1.1).round().max(1.) as u32;
-            for j in 0..count {
-                let t = (j as f32 + 0.5) / count as f32;
-                let offset = start * (1. - t) + end * t;
-                let p = a + (c - a) * t - offset * (half + 0.11);
-                let color = if (((distance + length * t) / 1.1) as u32).is_multiple_of(2) {
-                    0xe3c5b9
-                } else {
-                    0xc7a596
-                };
-                scene.b.prism(
-                    Sandstone,
-                    color,
-                    p + V::Y * 0.052,
-                    V(length / count as f32 + 0.01, 0.115, 0.22),
-                    normal,
-                );
-            }
-        }
         distance += length;
     }
     Ok(
         json!({"status":"mapped","length_m":distance,"width_m":width,"width_basis":basis,
-        "surface_class":f.tag("highway"),"furniture":"estimated"}),
+        "surface_class":f.tag("highway"),"source_surface":f.tag("surface"),"furniture":"estimated",
+        "painted_crossing":painted,"estimated_parking_apron":fitted_parking}),
     )
 }

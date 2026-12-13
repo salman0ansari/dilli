@@ -29,6 +29,9 @@ fn height(f: &Feature) -> (f32, &'static str) {
     if let Some(levels) = f.metres("building:levels").filter(|l| *l <= 160.) {
         return (levels * 3.35 + 0.25, "estimated_from_levels");
     }
+    if f.tag("amenity") == "toilets" {
+        return (3.15, "estimated_single_storey_amenity");
+    }
     (8.4, "estimated_unmeasured")
 }
 
@@ -245,7 +248,20 @@ pub(super) fn building(scene: &mut Scene, f: &Feature) -> Result<Value, String> 
              "upper_mass_set_back":cornice<height,"columns":columns,"arc_length_m":length,
              "references":details[0]["references"],"runs":details});
     } else {
-        wall(&mut scene.b, &roof, -0.03, height, false, Plaster, 0xd9d4c8);
+        if f.tag("amenity") == "toilets" && height > 2.0 {
+            // Utility silhouette only. Do not imply an entrance, operator
+            // or current use, nor mistake it for a station portal.
+            for (low, high, mat, tint) in [
+                (-0.03, 0.45, Sandstone, 0xdab7a2),
+                (0.45, height - 0.58, Plaster, 0xe1e0ce),
+                (height - 0.58, height - 0.28, Steel, 0x494f4b),
+                (height - 0.28, height, Concrete, 0xc2c3bc),
+            ] {
+                wall(&mut scene.b, &roof, low, high, false, mat, tint);
+            }
+        } else {
+            wall(&mut scene.b, &roof, -0.03, height, false, Plaster, 0xd9d4c8);
+        }
     }
     for hole in &f.holes {
         wall(
