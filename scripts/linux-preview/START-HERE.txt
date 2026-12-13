@@ -44,6 +44,7 @@ Launch with any combination of these switches, for example:
 --illustrative-parking  Adds parked cars with collision.
 --illustrative-glazing  Adds invented window details.
 --illustrative-sky      Changes the sky.
+--clear-day      Less haze in the arcade, still hazy across the ring.
 
 SAVES
 Each visit starts at B Block. Your jobs and unlocks persist in this

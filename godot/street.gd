@@ -170,6 +170,15 @@ func light_street(use_illustrative_sky := false) -> void:
 	env.fog_light_color = Color(0.79, 0.80, 0.80)
 	env.fog_density = 0.0035
 	env.fog_sky_affect = 0.30
+	if OS.get_cmdline_user_args().has("--clear-day"):
+		# Keep the covered arcade clear at arm's length, then ease into
+		# the same horizon haze across the ring. No screen-space grade.
+		env.fog_mode = Environment.FOG_MODE_DEPTH
+		env.fog_depth_begin = 6.0
+		env.fog_depth_end = 375.0
+		env.fog_depth_curve = 1.30
+		env.fog_density = 1.0
+		print("DILLI_CLEAR_DAY")
 	var environment := WorldEnvironment.new()
 	environment.environment = env
 	add_child(environment)
