@@ -201,6 +201,111 @@ vec3 framed_print(vec2 local, float bay, float key, float style, vec3 wall, floa
     return col;
 }
 
+// Original tailoring on the virtual back plane. Five silhouettes hang on a
+// common rail; repeating seven dye positions keeps adjacent bays distinct.
+vec3 textile_display(vec2 q, float bay, float key, float style, vec3 wall, float px) {
+    float cut = mod(bay+floor(key*39.0),5.0);
+    bool vest = cut==1.0;
+    bool flare = cut==2.0;
+    bool wrap = cut==3.0;
+    bool shirt = cut==4.0;
+    float shade = mod(bay+floor(key*63.0),7.0);
+    vec3 dye = vec3(0.014,0.047,0.094);
+    if (shade==1.0 || shade==4.0) { dye=vec3(0.528,0.375,0.249); }
+    if (shade==2.0 || shade==6.0) { dye=vec3(0.221,0.026,0.025); }
+    if (shade==3.0) { dye=vec3(0.021,0.108,0.099); }
+    if (shade==5.0) { dye=vec3(0.352,0.147,0.033); }
+    vec3 border = dye.g>0.13 ? vec3(0.080,0.019,0.012) : vec3(0.51,0.266,0.09);
+    float y = q.y;
+    float x = q.x*0.775 + 0.046*(style-0.5);
+    float a = abs(x);
+    // The wooden shoulders slip under cloth. The hook rises from their
+    // apex and returns over the rail. All distances are in metres.
+    float arms = max(abs(y+0.52*a-0.608)-0.012,a-0.218);
+    float bar = rectangle(vec2(x,y-0.497),vec2(0.218,0.008));
+    float hook = max(abs(length(vec2(x-0.021,y-0.718))-0.021)-0.004,0.709-y);
+    float stem = rectangle(vec2(x,y-0.660),vec2(0.005,0.058));
+    vec3 col = mix(wall,vec3(0.25,0.139,0.062),ink(min(arms,bar),px));
+    col += vec3(0.365,0.266,0.125)*ink(min(min(hook,stem),abs(y-0.719)-0.010),px);
+
+    // Separate the bias, flare and hem length from the sleeve lengths.
+    float drop = clamp(0.56-y,0.0,1.29);
+    x += drop*(0.011*sin(6.0*y+style*9.0)+0.016*(style-0.5));
+    a = abs(x);
+    float bottom = -0.46-0.118*style;
+    if (vest) { bottom=-0.080-0.035*smoothstep(0.0,0.085,a)-0.041*style; }
+    if (flare) { bottom=-0.681-0.028*style; }
+    if (shirt) { bottom=-0.247-0.056*style+0.064*smoothstep(0.11,0.24,a); }
+    float radius = 0.216-0.023*band(y,0.008,0.197,0.156);
+    radius += (flare ? 0.098 : 0.021)*smoothstep(0.32,1.23,drop);
+    float crest = 0.599-0.322*a-0.039*smoothstep(0.17,0.255,a);
+    float neck = vest ? 0.335+2.51*a : 0.504+0.079*smoothstep(0.0,0.095,a);
+    if (shirt) { neck=0.441+1.66*a; }
+    float sleeve = 1.0;
+    float cuff = 1.0;
+    if (wrap) {
+        radius=0.188;
+        bottom=-0.61+0.207*smoothstep(0.01,0.05,x)+0.035*x;
+        crest=0.522;
+        neck=0.53;
+    } else if (vest) {
+        radius -= 0.040*band(y,0.28,0.55,0.085);
+    } else {
+        float reach = (shirt ? 0.332 : (flare ? 0.467 : 0.626))+0.045*x;
+        float t = clamp((0.50-y)/reach,0.0,1.0);
+        float offset = a - 0.177 - 0.095*t - 0.009*sin(4.5*t);
+        cuff = y-0.50+reach+0.142*offset;
+        sleeve = max(max(abs(offset)-0.068+0.023*t,-cuff),y-crest);
+    }
+    float weave = x/radius;
+    float wave = 13.7*weave+style*17.0+0.97*sin(4.0*drop+x*8.1);
+    float hem = y-bottom+0.004*cos(wave);
+    float body = max(max(a-radius,-hem),y-min(crest,neck));
+    float outline = min(body,sleeve);
+    col *= 1.0-0.66*ink(outline-0.025,0.078);
+    if (!wrap) {
+        float lining = rectangle(vec2(x,y-0.438),vec2(0.092,0.132));
+        col = mix(col,dye*0.31,ink(lining,px));
+    }
+    if (outline>=px) { return col; }
+
+    // Low-contrast folds deform the dye and the printed borders together.
+    float fold = 0.84+0.174*cos(wave)+0.099*sin(23.6*weave+2.4*drop);
+    fold *= (1.18-0.545*drop+0.17*style)*(1.0-0.16*smoothstep(0.67,1.0,abs(weave)));
+    // Avoid enlarging the smallest stitches and buttons at grazing angles.
+    float detail = 1.0-smoothstep(0.009,0.026,px);
+    vec3 cloth = dye;
+    if (sleeve<body) {
+        fold *= 0.86-0.41*ink(body-0.017,0.039);
+        cloth = mix(cloth,border,band(cuff,0.022,0.038,px)*0.64);
+    } else if (wrap || flare) {
+        float trim = band(hem,0.047,0.089,px)+band(hem,0.108,0.122,px);
+        if (wrap) { trim=max(trim,band(a,0.146,0.173,px)); }
+        vec2 stamp = vec2(weave*2.65+0.089*sin(wave),y*7.1);
+        stamp.x += 0.5*mod(floor(stamp.y),2.0);
+        vec2 motif = abs(fract(stamp)-0.5);
+        float petal = ink(motif.x+0.68*motif.y-0.149,px*9.5)*smoothstep(0.16,0.20,hem);
+        cloth = mix(dye,border,max(0.82*trim,0.39*petal*detail));
+    } else {
+        float opening = (vest || shirt) ? 0.78 : 0.31;
+        float placket = ink(a-0.016,px)*ink(drop-opening,px);
+        float button = length(vec2(x,mod(y+0.03,0.092)-0.046));
+        cloth *= 1.0-0.274*placket;
+        cloth = mix(cloth,vec3(0.57,0.34,0.132),ink(button-0.007,px)*placket*detail);
+        if (vest) {
+            float pocket = rectangle(vec2(a-0.119,y-0.021),vec2(0.054,0.008));
+            cloth = mix(cloth,border,ink(pocket,px)*0.50);
+        } else if (shirt) {
+            float collar = max(abs(a-0.076+0.52*(y-0.48))-0.038,0.412-y);
+            cloth *= 1.0+0.85*ink(collar,px);
+        } else {
+            cloth = mix(cloth,border,band(hem,0.035,0.049,px)*0.62);
+        }
+    }
+    if (!wrap) { cloth=mix(cloth,border,ink(neck-y-0.016,px)*0.51); }
+    return mix(col,cloth*fold,ink(outline,px));
+}
+
 // An inset fitting with a lit wall. Alternate framed art and hanging
 // textiles rather than repeating a single bright rack along the whole arc.
 vec3 fitting(vec2 p, float key, vec3 lamp, bool textile, float px) {
@@ -216,23 +321,7 @@ vec3 fitting(vec2 p, float key, vec3 lamp, bool textile, float px) {
     if (!textile) {
         col = framed_print(q,bay,key,style,col,spot,px,lamp);
     } else {
-        // Rail, hangers and drape. Creases vary smoothly down each length.
-        col += vec3(0.25,0.19,0.10)*band(q.y,0.716,0.738,0.003);
-        float hanger = abs(q.x)*0.55 + q.y;
-        col = mix(col,vec3(0.55,0.35,0.12),band(hanger,0.60,0.618,0.004)*band(q.x,-0.32,0.32,0.008));
-        col += vec3(0.34,0.22,0.13)*band(q.x,-0.01,0.01,0.003)*band(q.y,0.60,0.73,0.004);
-        float hem = -0.42-0.29*style;
-        float fall = clamp((0.59-q.y)/(0.60-hem),0.0,1.0);
-        float x = q.x+0.011*sin(11.0*q.y+style*37.0);
-        float across = abs(x);
-        float cut = 0.27+0.062*fall+0.080*band(fall,0.13,0.44,0.085);
-        float neckline = 0.594-0.46*across-0.14*(1.0-smoothstep(0.0,0.123,across));
-        float fold = 0.71+0.16*cos(43.0*x+3.0*fall)+0.09*cos(x*91.0+fall);
-        float lower = hem+0.018*cos(x*51.0+style);
-        float cloth = band(q.y,lower,neckline,0.007)*(1.0-smoothstep(cut-0.01,cut,across));
-        vec3 dye = stock(style,0.55+style*0.34)*fold*(1.38-0.68*fall);
-        dye += vec3(0.39,0.21,0.089)*(band(q.y,lower+0.06,lower+0.08,0.003)+band(across,0.009,0.016,0.004)*band(q.y,0.16,0.47,0.01));
-        col = mix(col,dye,cloth);
+        col = textile_display(q,bay,key,style,col,px);
     }
     col = mix(col,vec3(0.036,0.022,0.012),smoothstep(0.474,0.485,abs(q.x)));
     if (textile) {

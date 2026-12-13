@@ -5,8 +5,8 @@ with different spacing, sizes and framing. The art is drawn in the existing
 shopfront shader. It depicts no actual shop, artwork or interior.
 
 The public layout, building geometry, collision, windows and missions are
-unchanged. Fabrics, books, shutters, and the optional upper-floor glazing
-keep their existing appearance. No textures or live service are required.
+unchanged. Books, shutters, and the optional upper-floor glazing keep their
+existing appearance. No textures or live service are required.
 
 ## Native preview
 
@@ -38,3 +38,13 @@ unlettered boards, restrained trim, and a few shallow folds. These are authored
 details within the previous board outline, not signs or real tenant identities.
 
 ![Recessed panels above Dilli’s arcade windows](screenshots/connaught-place-arcade-fascia.webp)
+
+## Garments in the display bays
+
+The fitted textile displays now alternate a kurta, waistcoat, tunic, shirt, and
+folded wrap. All are original motifs drawn on the existing display plane,
+not items on sale in the actual arcade. Fine stitch patterns fade at a
+distance. The changes stay inside the textile displays in the matched
+native walk; other window treatments are unchanged.
+
+![Varied garment displays during a walk through the arcade](screenshots/connaught-place-arcade-garments.webp)
