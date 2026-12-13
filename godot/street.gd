@@ -445,6 +445,8 @@ func bind_exterior(data: Dictionary) -> void:
 		var zz := (low_z+high_z)*0.5
 		hull(Vector3(xx,-0.20,zz),Vector3(high_x-low_x+8.0,0.4,high_z-low_z+8.0))
 		for side: float in [low_x,high_x]:
+			if side == low_x and preload("res://charkha_overlook.gd").new().install(self, data):
+				continue
 			hull(Vector3(side,1.0,zz),Vector3(0.14,2.0,high_z-low_z))
 		for side: float in [low_z,high_z]:
 			hull(Vector3(xx,1.0,side),Vector3(high_x-low_x,2.0,0.14))

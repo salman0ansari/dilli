@@ -6,6 +6,10 @@ Radial Road 1 link to reach F Block. Stay on the outside as the paving bends
 towards Radial Road 7. Look for two long flower beds facing the screened wall.
 Walk around either bed or between them. No job or unlock is needed.
 
+On the terrace build, the same purple route forks before the plaza.
+Its west branch ends at the [Charkha overlook](charkha-overlook.md),
+not inside the museum grounds.
+
 ![F Block in the game: planted sandstone islands and timber seats beside a screened wall](screenshots/f-block-plaza.webp)
 
 This is another way out of B Block, **not** a continuation of the

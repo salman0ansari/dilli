@@ -1,6 +1,7 @@
 extends RefCounted
 ## Mission-only advice. The host still owns input, collision and progression.
 ## No graph, scene scan or worker is started until an accepted errand asks.
+const Overlook := preload("res://charkha_overlook.gd")
 const Grid := preload("res://walk_grid.gd")
 var _world: Node3D
 var _data: Dictionary
@@ -12,6 +13,7 @@ var _requested := 0
 var _building := -1
 var _failed := -1
 var _watched: Array[Watch] = []
+var _spur_props: Array[Grid.Box] = []
 var _checked_frame := -100
 var _watch_cursor := 0
 var _path := PackedVector2Array()
@@ -79,6 +81,8 @@ func _start() -> void:
 		tree.node_added.connect(_geometry_changed)
 		tree.node_removed.connect(_geometry_changed)
 	_watched.clear()
+	_spur_props.clear()
+	var spur := _world.get_node_or_null("CharkhaOverlook")
 	_watch_cursor = 0
 	_checked_frame = -100
 	var boxes := PackedVector2Array()
@@ -106,6 +110,11 @@ func _start() -> void:
 			return
 		if collider.disabled:
 			continue
+		# Anything wholly outside the original grid may be discarded by
+		# rasterisation. Keep nearby obstacles for the direct return leg,
+		# excluding only the spur's own three enclosing sides and old seam.
+		if spur and collider.get_parent() != spur and t.origin.x - half.length() <= Overlook.REJOIN.x:
+			_spur_props.append(Grid.Box.new(Vector2(t.origin.x, t.origin.z), Vector2(t.basis.x.x, t.basis.x.z).normalized(), Vector2(half.x, half.z)))
 		boxes.append(Vector2(t.origin.x, t.origin.z))
 		boxes.append(Vector2(t.basis.x.x, t.basis.x.z).normalized())
 		boxes.append(Vector2(half.x, half.z))
@@ -160,7 +169,17 @@ func _plan(p: Vector2, goal: Vector2) -> void:
 	_last_pos = p
 	_last_goal = goal
 	_last_access = _model.access
-	_path = _model.route(p, goal)
+	# Keep the existing graph bounds. Only the narrow convex sidewalk
+	# ends outside them. Return to a point on the same pavers and ask the
+	# usual locked-zone and obstacle-aware planner from there.
+	if p.x < Overlook.CUT and _world.has_node("CharkhaOverlook") and Geometry2D.is_point_in_polygon(p, Overlook.outline()):
+		_path.clear()
+		if _model._connector(p, Overlook.REJOIN, _spur_props):
+			_path = _model.route(Overlook.REJOIN, goal)
+			if not _path.is_empty():
+				_path.insert(0, p)
+	else:
+		_path = _model.route(p, goal)
 	_remaining.resize(_path.size())
 	if _path.size() > 0:
 		_remaining[-1] = 0.0

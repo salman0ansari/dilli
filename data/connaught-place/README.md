@@ -14,6 +14,15 @@ python3 -B scripts/project_osm_excerpt.py path/to/overpass-response.json data/co
 
 The script does not overwrite a snapshot. Refresh only when intentionally refining the map. This directory is licensed separately from code. It contains no Google data, third-party raster tiles, private interiors, or Rockstar assets.
 
+## Charkha exterior supplement
+
+[charkha.json](charkha.json) is a separate **© OpenStreetMap contributors**
+[ODbL 1.0](https://www.openstreetmap.org/copyright) projection. It records
+the artwork point, six positions on the outer fence and one additional
+node used only for an estimated bearing. It changes neither base excerpt.
+See [the exterior walk](../../docs/charkha-overlook.md) for source versions,
+the distinction between mapped and fitted geometry, and the game limits.
+
 ## Extended ring sample
 
 `ring-excerpt.json` merges the surface excerpt above with a separate bounded

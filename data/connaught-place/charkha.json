@@ -1,0 +1,28 @@
+{
+  "attribution": "© OpenStreetMap contributors, ODbL 1.0",
+  "license": "https://www.openstreetmap.org/copyright",
+  "origin_lon_lat": [77.2167, 28.6314],
+  "units": "projected metres, X east / Z south, scripts/project_osm_excerpt.py",
+  "artwork": {
+    "id": "node/12901223724",
+    "version": 1,
+    "tags": {"tourism": "artwork", "artwork_type": "sculpture", "name": "Charkha"},
+    "at": [41.20, -2.08]
+  },
+  "edge": {
+    "id": "way/1393736860",
+    "version": 1,
+    "tags": {"barrier": "fence"},
+    "first_index": 29,
+    "nodes": [
+      {"id": "node/4778146137", "version": 2, "at": [28.38, 2.30]},
+      {"id": "node/4778146138", "version": 2, "at": [28.13, -4.15]},
+      {"id": "node/4778146139", "version": 2, "at": [31.17, -9.00]},
+      {"id": "node/4778146140", "version": 2, "at": [58.37, -22.73]},
+      {"id": "node/4778146141", "version": 2, "at": [68.61, -10.67]},
+      {"id": "node/11626152021", "version": 2, "at": [73.74, -14.74]}
+    ],
+    "bearing_reference_only": {"id": "node/4778146159", "version": 2, "at": [113.08, 97.52]}
+  },
+  "scope": "Artwork point and six vertices of the mapped outer fence. Vertex 28 is a bearing reference only. No dimensions, entry, opening or surveyed sculpture orientation inferred from these points."
+}

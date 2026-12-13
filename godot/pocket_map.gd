@@ -2,6 +2,7 @@ extends Control
 ## Hold-to-read local diagram. Only the existing game scene supplies data.
 ## Geometry is prepared once, and the marker layer sleeps when closed.
 const Handbill = preload("res://handbill.gd")
+const Overlook := preload("res://charkha_overlook.gd")
 const Walks := preload("res://pocket_walks.gd")
 const EAST_INK := Color("006a59")
 const WEST_INK := Color("854274")
@@ -29,6 +30,7 @@ var _blocks: Array[PackedVector2Array] = []
 # The bare geometry preview has no mission zone and earns no unlock.
 var _has_terrace := false
 var _notch := PackedVector2Array()
+var _spur := PackedVector2Array()
 var _outline_game := PackedVector2Array()
 var _terrace_state := ""
 var _bill_at := NO_POINT
@@ -139,7 +141,11 @@ func _read_terrace(data: Dictionary) -> void:
 	_places.append(mark)
 	var nw := _bounds.position
 	var ne := Vector2(_bounds.end.x, nw.y)
-	_outline_game = PackedVector2Array([nw, Vector2(nw.x, Handbill.CUT)])
+	_outline_game = PackedVector2Array([nw])
+	if _walks and not _notch.is_empty() and _body.get_parent().has_node("CharkhaOverlook"):
+		_spur = Overlook.outline()
+		_outline_game.append_array(_spur)
+	_outline_game.append(Vector2(nw.x, Handbill.CUT))
 	_outline_game.append_array(_notch)
 	_outline_game.append_array(PackedVector2Array([Vector2(ne.x, Handbill.CUT), ne, nw]))
 
@@ -294,6 +300,11 @@ func _draw_plan() -> void:
 		_trace(Walks.COMMON, INK)
 		_trace([Walks.COMMON[-1]] + Walks.EAST, EAST_INK)
 		_trace([Walks.COMMON[-1]] + Walks.WEST, WEST_INK)
+		if not _spur.is_empty():
+			# Spur points to the player's stop, never to the fenced grounds.
+			_trace(Overlook.PATH, WEST_INK)
+			_paper.draw_circle(_project(Overlook.VIEW), 3.9, PAPER)
+			_paper.draw_circle(_project(Overlook.VIEW), 2.7, WEST_INK, false, 1.6, true)
 	_paper.draw_rect(area.grow(-0.5), Color("8d978d"), false, 1.0)
 
 func _trace(points: Array, ink: Color) -> void:
@@ -313,7 +324,7 @@ func _draw_limits(area: Rect2) -> void:
 	var left := line[0].x
 	var right := line[-2].x
 	var top := line[0].y
-	var seam := line[1].y
+	var seam := _project(Vector2(0, Handbill.CUT)).y
 	_paper.draw_rect(Rect2(0, 0, area.end.x, top), OUTSIDE)
 	_paper.draw_rect(Rect2(0, top, left, seam - top), OUTSIDE)
 	_paper.draw_rect(Rect2(right, top, area.end.x - right, seam - top), OUTSIDE)
@@ -322,6 +333,11 @@ func _draw_limits(area: Rect2) -> void:
 		cap.append(_project(p))
 	cap.append_array(PackedVector2Array([Vector2(area.end.x, seam), area.end, Vector2(0, area.end.y)]))
 	_paper.draw_colored_polygon(cap, OUTSIDE)
+	if not _spur.is_empty():
+		var path := PackedVector2Array()
+		for p in _spur:
+			path.append(_project(p))
+		_paper.draw_colored_polygon(path, GROUND)
 	_paper.draw_polyline(line, MUTED, 1.4, true)
 	if not _notch.is_empty() and _terrace_state in ["Locked", "Unavailable"]:
 		_paper.draw_dashed_line(_project(_notch[0]), _project(_notch[-1]), VERMILION, 2.0, 4.0)
@@ -420,6 +436,8 @@ func _walk_key(x: float, end: float, y: float) -> void:
 	var px := 12 if _tight else 15
 	var east := "D · E north" if _tight else "D Block · E north"
 	var west := "F plaza via west"
+	if not _spur.is_empty():
+		west = "F · Charkha" if _tight else "F plaza · Charkha"
 	var start := "Free from B"
 	var chip := 12.0 if _tight else 19.0
 	var font := get_theme_default_font()
