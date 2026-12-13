@@ -124,11 +124,47 @@ func clearances(context: Dictionary, routes: Dictionary, boxes: Array) -> void:
         expect(minimum > BUFFER and is_finite(minimum), "swept route " + name)
         print(name, " continuous clearance: ", minimum, " m")
 
+func read_fixture(path: String) -> Dictionary:
+    var file := FileAccess.open(path, FileAccess.READ)
+    var parser := JSON.new()
+    if file == null or parser.parse(file.get_as_text()) != OK or not parser.data is Dictionary:
+        return {}
+    return parser.data
+
+# Accept the game's top-level fixture and the diagnostic {"routes": ...}
+# envelope. Validate before typed access: script errors here leave a headless
+# SceneTree running instead of returning a failed check to the caller.
+func read_routes(path: String) -> Dictionary:
+    var data := read_fixture(path)
+    var routes: Variant = data.get("routes", data)
+    if not routes is Dictionary:
+        return {}
+    for route in routes.values():
+        if not route is Array or route.size() < 2:
+            return {}
+        for p in route:
+            if not p is Array or p.size() != 2:
+                return {}
+            for coord in p:
+                if not (coord is int or coord is float) or not is_finite(float(coord)):
+                    return {}
+    return routes
+
 func _initialize() -> void:
     var args := OS.get_cmdline_user_args()
+    var routes := read_routes(args[1]) if args.size() > 1 else {}
+    if args.size() > 1 and routes.is_empty():
+        printerr("Parking check failed: invalid route fixture")
+        quit(1)
+        return
     var context := synthetic()
     if not args.is_empty():
-        context = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
+        var data := read_fixture(args[0])
+        if not data.get("parking_sites") is Array:
+            printerr("Parking check failed: invalid district fixture")
+            quit(1)
+            return
+        context = data
     var stage := Node3D.new()
     root.add_child(stage)
     var original := var_to_bytes(context.parking_sites)
@@ -140,9 +176,8 @@ func _initialize() -> void:
     var boxes: Array = layer.get_meta("parking_boxes")
     expect(boxes.size() < context.parking_sites.size(), "sparse fill")
     expect(original == var_to_bytes(context.parking_sites), "preserved source metadata")
-    if args.size() > 1:
-        var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(args[1]))
-        clearances(context, data.routes, boxes)
+    if not routes.is_empty():
+        clearances(context, routes, boxes)
     var more := context.parking_sites.duplicate(true) as Array
     more.append_array(context.parking_sites)
     more.append_array([{}, null, {"at": [0.0, 1.0]}, {"placement": "estimated_parking"}])
