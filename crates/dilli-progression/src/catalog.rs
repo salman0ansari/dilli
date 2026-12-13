@@ -7,6 +7,7 @@ pub enum Area {
     BBlock,
     CentralPark,
     RajivChowk,
+    PalikaTerrace,
 }
 
 impl Area {
@@ -15,6 +16,7 @@ impl Area {
             Self::BBlock => "b-block",
             Self::CentralPark => "central-park",
             Self::RajivChowk => "rajiv-chowk",
+            Self::PalikaTerrace => "palika-terrace",
         }
     }
 }
@@ -24,6 +26,8 @@ pub enum Stop {
     BBlockArcade,
     BBlockWestWalk,
     ParkPath,
+    ParkSouthPath,
+    GardenSteps,
 }
 
 impl Stop {
@@ -32,13 +36,17 @@ impl Stop {
             Self::BBlockArcade => "b-block.arcade",
             Self::BBlockWestWalk => "b-block.west-walk",
             Self::ParkPath => "central-park.path",
+            Self::ParkSouthPath => "central-park.south-path",
+            Self::GardenSteps => "palika.public-steps",
         }
     }
 
+    /// Access prerequisite, not a geographical label. The steps are on the
+    /// original ungated exterior, before the new terrace starts.
     pub const fn area(self) -> Area {
         match self {
-            Self::BBlockArcade | Self::BBlockWestWalk => Area::BBlock,
-            Self::ParkPath => Area::CentralPark,
+            Self::BBlockArcade | Self::BBlockWestWalk | Self::GardenSteps => Area::BBlock,
+            Self::ParkPath | Self::ParkSouthPath => Area::CentralPark,
         }
     }
 }
@@ -47,6 +55,7 @@ impl Stop {
 pub enum Mission {
     LostSketchbook,
     ParkPrints,
+    GardenHandbill,
 }
 
 impl Mission {
@@ -54,6 +63,7 @@ impl Mission {
         match self {
             Self::LostSketchbook => "Noor's lost sketchbook",
             Self::ParkPrints => "Prints for the park",
+            Self::GardenHandbill => "The garden handbill",
         }
     }
 
@@ -61,6 +71,7 @@ impl Mission {
         match self {
             Self::LostSketchbook => Area::CentralPark,
             Self::ParkPrints => Area::RajivChowk,
+            Self::GardenHandbill => Area::PalikaTerrace,
         }
     }
 }
@@ -104,7 +115,7 @@ pub struct Objective {
 }
 
 // Append-only for save format v1. IDs are not display strings or map IDs.
-pub(super) const STEPS: [Objective; 6] = [
+pub(super) const STEPS: [Objective; 8] = [
     Objective {
         mission: Mission::LostSketchbook,
         phase: Phase::Accept,
@@ -146,5 +157,19 @@ pub(super) const STEPS: [Objective; 6] = [
         command: Command("prints.receipt"),
         stop: Stop::BBlockArcade,
         prompt: "Give Noor the receipt at the B Block arcade",
+    },
+    Objective {
+        mission: Mission::GardenHandbill,
+        phase: Phase::Accept,
+        command: Command("palika.accept"),
+        stop: Stop::ParkSouthPath,
+        prompt: "Collect a handbill for Noor's garden event",
+    },
+    Objective {
+        mission: Mission::GardenHandbill,
+        phase: Phase::Finish,
+        command: Command("palika.deliver"),
+        stop: Stop::GardenSteps,
+        prompt: "Drop off Noor's handbill at the garden steps",
     },
 ];

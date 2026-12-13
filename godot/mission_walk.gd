@@ -2,6 +2,7 @@ extends Node3D
 ## Optional mapped quests. The local Rust bridge owns transitions and saves;
 ## this host only binds mapped areas and checks the player's physical position.
 
+const Handbill := preload("res://handbill.gd")
 const Boundary := preload("res://mission_boundary.gd")
 const WalkGuide := preload("res://walk_guide.gd")
 const STORY_RADIUS := 2.35
@@ -11,10 +12,12 @@ const STARTER := "b-block"
 const PARK := "central-park"
 const METRO := "rajiv-chowk"
 const METRO_SIGN_SOURCE := "node/928610585"
+const TERRACE := Handbill.AREA
 const PROFILE := "user://dilli-progression-v1.txt"
-const TITLES := {PARK: "Central Park", METRO: "Rajiv Chowk Gate 1 exterior"}
+const TITLES := {PARK: "Central Park", METRO: "Rajiv Chowk Gate 1 exterior", TERRACE: "Palika garden terrace"}
 const PREREQUISITES := {PARK: "Noor’s lost sketchbook", METRO: "Prints for the park"}
 
+var _handbill_profile := false
 var walking := WalkGuide.new()
 var _aligned := false
 var zones: Dictionary = {}
@@ -64,13 +67,15 @@ func attach(data: Dictionary, player: CharacterBody3D, hud: CanvasLayer) -> void
 			gate_beacon.outline_size = 9
 			gate_beacon.modulate = Color(0.87, 0.93, 0.80)
 			add_child(gate_beacon)
+	if OS.get_cmdline_user_args().has("--palika-errand"):
+		_handbill_profile = Handbill.prepare(self, data)
 	if zones.is_empty():
 		return
 	var filename := "dilli-missions.exe" if OS.get_name() == "Windows" else "dilli-missions"
 	executable_path = ProjectSettings.globalize_path("res://bin/" + filename)
 	walking.attach(player.get_parent() as Node3D, data, zones)
 	_make_labels(hud)
-	var response := _call_bridge("status")
+	var response := _read_status()
 	if not response.is_empty():
 		state = response
 	present(false)
@@ -130,7 +135,10 @@ func allow_walk(from: Vector3, to: Vector3) -> bool:
 		if _is_open(key):
 			continue
 		if Boundary.blocks(origin, destination, zones[key]):
-			gate_notice = "%s unlocks after %s." % [TITLES[key], PREREQUISITES[key]]
+			if key == TERRACE:
+				gate_notice = Handbill.restriction(state)
+			else:
+				gate_notice = "%s unlocks after %s." % [TITLES[key], PREREQUISITES[key]]
 			return false
 	gate_notice = ""
 	return true
@@ -165,7 +173,7 @@ func interact() -> void:
 		# Never guess whether another window or a stale action won. Only an
 		# authoritative re-read can change active state or unlock access.
 		var failure := bridge_issue
-		response = _call_bridge("status")
+		response = _read_status()
 		if not response.is_empty():
 			state = response
 		bridge_issue = failure
@@ -176,11 +184,21 @@ func interact() -> void:
 			notice = "%s unlocked. Come back anytime." % TITLES[unlocked]
 	present()
 
+func _read_status() -> Dictionary:
+	var value := _call_bridge("status")
+	if value.is_empty() and _handbill_profile:
+		# An older helper may only understand the original jobs. Retry a
+		# read, never an action. Without preview access the seam stays shut.
+		_handbill_profile = false
+		return _call_bridge("status")
+	return value
+
 func _call_bridge(mode: String, tail: Array = []) -> Dictionary:
 	if not FileAccess.file_exists(executable_path):
 		bridge_issue = "Mission helper is not installed. B Block is still open."
 		return {}
-	var args := PackedStringArray([mode, ProjectSettings.globalize_path(PROFILE), availability])
+	var content := "all+palika" if _handbill_profile else availability
+	var args := PackedStringArray([mode, ProjectSettings.globalize_path(PROFILE), content])
 	for parameter: Variant in tail:
 		args.append(str(parameter))
 	var output: Array = []
@@ -193,7 +211,10 @@ func _call_bridge(mode: String, tail: Array = []) -> Dictionary:
 	if value.get("snapshot") is not String or access is not Dictionary:
 		bridge_issue = "Mission progress returned an invalid response."
 		return {}
-	for key in [STARTER, PARK, METRO]:
+	var keys := [STARTER, PARK, METRO]
+	if _handbill_profile:
+		keys.append(TERRACE)
+	for key in keys:
 		if access.get(key) not in ["disabled", "locked", "unlocked"]:
 			bridge_issue = "Mission progress returned an invalid response."
 			return {}
@@ -289,10 +310,12 @@ func present(allow_guidance: bool = true) -> void:
 			if notice == APPROACH:
 				notice = ""
 			lines.append("E · " + str(next.prompt))
-			marker.visible = true
+			# No person to talk to here. A second, near-camera world label
+			# can cover the actual E prompt; keep the HUD only at these stops.
+			marker.visible = next.stop not in [Handbill.PICKUP, Handbill.DROP]
 		elif state.get("active") is String and allow_guidance:
 			lines.append(str(next.prompt))
-			var hint := walking.hint(_position(), actual, _is_open(PARK), _is_open(METRO))
+			var hint := walking.hint(_position(), actual, _is_open(PARK), _is_open(METRO), _is_open(TERRACE))
 			if not hint.is_empty():
 				var leg: Vector2 = hint.at - _position()
 				var distance_hint := "%s · %d m" % [_turn_toward(leg), ceili(leg.length())]
@@ -304,6 +327,9 @@ func present(allow_guidance: bool = true) -> void:
 				lines.append(NO_ROUTE)
 		elif state.get("active") is String:
 			lines.append(str(next.prompt))
+		elif next.stop == Handbill.PICKUP:
+			if distance < 14.0 or _current_stop() == "b-block.arcade":
+				lines.append("Optional · The garden handbill · Central Park south path")
 		elif distance < 14.0:
 			lines.append("Optional · %s · B Block arcade" % next.mission)
 	else:

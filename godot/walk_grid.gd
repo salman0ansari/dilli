@@ -11,13 +11,14 @@ const PARKING_COST := 1.45
 const ROAD_COST := 9.0
 const PARK := "central-park"
 const METRO := "rajiv-chowk"
+const GATES := [PARK, METRO, "palika-terrace"]
 const INVALID := Vector2i(-1, -1)
 var grid := AStarGrid2D.new()
 var origin := Vector2.ZERO
 var size := Vector2i.ZERO
 var access := -1
 var areas: Dictionary = {}
-var portals := [[], []]
+var portals := [[], [], []]
 var hard: Array[Box] = []
 var centre := Vector2.ZERO
 var road_min := INF
@@ -93,7 +94,7 @@ func build(boxes: PackedVector2Array, data: Dictionary, zones: Dictionary) -> bo
 	access = -1
 	areas = zones
 	hard.clear()
-	portals = [[], []]
+	portals = [[], [], []]
 	crossings.clear()
 	heading.clear()
 	road_min = INF
@@ -108,8 +109,8 @@ func build(boxes: PackedVector2Array, data: Dictionary, zones: Dictionary) -> bo
 	grid.update()
 	for i in range(0, boxes.size(), 3):
 		_mark(Box.new(boxes[i], boxes[i + 1], boxes[i + 2]))
-	for i in 2:
-		var key: String = [PARK, METRO][i]
+	for i in GATES.size():
+		var key: String = GATES[i]
 		var points: PackedVector2Array = areas.get(key, PackedVector2Array())
 		for j in points.size():
 			var a := points[j]
@@ -184,18 +185,18 @@ func _on_crossing(p: Vector2) -> bool:
 			return true
 	return false
 
-func set_access(park_open: bool, metro_open: bool) -> void:
-	var mask := int(park_open) | (int(metro_open) << 1)
+func set_access(park_open: bool, metro_open: bool, terrace_open: bool = false) -> void:
+	var mask := int(park_open) | (int(metro_open) << 1) | (int(terrace_open) << 2)
 	if access == mask:
 		return
 	access = mask
-	for i in 2:
+	for i in GATES.size():
 		for cell: Vector2i in portals[i]:
 			grid.set_point_solid(cell, (mask & (1 << i)) == 0)
 
 func _locked(p: Vector2) -> bool:
-	for i in 2:
-		var key: String = [PARK, METRO][i]
+	for i in GATES.size():
+		var key: String = GATES[i]
 		if (access & (1 << i)) == 0 and areas.has(key) and Boundary.contains(p, areas[key]):
 			return true
 	return false
@@ -204,10 +205,10 @@ func _connector(a: Vector2, b: Vector2, near: Array[Box]) -> bool:
 	for box in near:
 		if box.blocks(a, b):
 			return false
-	for i in 2:
+	for i in GATES.size():
 		if (access & (1 << i)) != 0:
 			continue
-		var key: String = [PARK, METRO][i]
+		var key: String = GATES[i]
 		var pts: PackedVector2Array = areas.get(key, PackedVector2Array())
 		if not pts.is_empty() and Boundary.blocks(a, b, pts):
 			return false

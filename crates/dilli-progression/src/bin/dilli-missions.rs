@@ -9,23 +9,23 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use dilli_progression::{Access, Area, Content, Outcome, Progress, Stop};
+use dilli_progression::{Access, Area, Content, Mission, Outcome, Progress, Stop};
 use serde_json::{Value, json};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 const MAX_SNAPSHOT: u64 = 256;
 
-fn load(path: &Path) -> Result<Progress> {
+fn load(path: &Path) -> Result<Option<Progress>> {
     match fs::symlink_metadata(path) {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Progress::new()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.into()),
         Ok(m) if m.is_file() && m.len() <= MAX_SNAPSHOT => {
             let mut saved = String::new();
             File::open(path)?
                 .take(MAX_SNAPSHOT + 1)
                 .read_to_string(&mut saved)?;
-            Ok(Progress::from_snapshot(&saved)?)
+            Ok(Some(Progress::from_snapshot(&saved)?))
         }
         Ok(_) => Err("Mission save must be a small regular file".into()),
     }
@@ -38,6 +38,46 @@ fn sibling(path: &Path, suffix: &str) -> Result<PathBuf> {
         .to_owned();
     name.push(suffix);
     Ok(path.with_file_name(name))
+}
+
+// Older binaries require the six-action ledger to stay exactly as it was.
+// The optional companion can only extend that terminal prefix; it cannot
+// supply or replace the old unlocks, and is never created by a status read.
+struct Session {
+    progress: Progress,
+    target: PathBuf,
+    content: Content,
+    preview: bool,
+}
+
+fn has_handbill(p: &Progress) -> bool {
+    p.active() == Some(Mission::GardenHandbill) || p.completed(Mission::GardenHandbill)
+}
+
+fn session(path: &Path, content: Content) -> Result<Session> {
+    let primary = load(path)?.unwrap_or_default();
+    if has_handbill(&primary) {
+        return Err("The preview ledger cannot replace the original save".into());
+    }
+    let mut session = Session {
+        progress: primary,
+        target: path.to_owned(),
+        content,
+        preview: content.palika_terrace,
+    };
+    if session.preview && session.progress.completed(Mission::ParkPrints) {
+        session.target = sibling(path, ".palika-v1")?;
+        match load(&session.target) {
+            Ok(None) => {}
+            // from_snapshot already validated each of the six prerequisite
+            // actions and both record types use the same canonical prefix.
+            Ok(Some(extra)) if has_handbill(&extra) => session.progress = extra,
+            // Preserve an invalid companion for recovery. Neither granting
+            // entry nor silently replacing it on the next interaction is safe.
+            _ => session.content.palika_terrace = false,
+        }
+    }
+    Ok(session)
 }
 
 fn save(path: &Path, progress: &Progress) -> Result<()> {
@@ -72,10 +112,16 @@ fn word(value: Option<&OsString>) -> Result<&str> {
 }
 
 fn stop(id: &str) -> Result<Stop> {
-    [Stop::BBlockArcade, Stop::BBlockWestWalk, Stop::ParkPath]
-        .into_iter()
-        .find(|stop| stop.id() == id)
-        .ok_or_else(|| "Unknown mapped interaction point".into())
+    [
+        Stop::BBlockArcade,
+        Stop::BBlockWestWalk,
+        Stop::ParkPath,
+        Stop::ParkSouthPath,
+        Stop::GardenSteps,
+    ]
+    .into_iter()
+    .find(|stop| stop.id() == id)
+    .ok_or_else(|| "Unknown mapped interaction point".into())
 }
 
 fn access_name(access: Access) -> &'static str {
@@ -86,8 +132,10 @@ fn access_name(access: Access) -> &'static str {
     }
 }
 
-fn status(progress: &Progress, content: Content, outcome: Option<Outcome>) -> Value {
-    let access: serde_json::Map<_, _> = [Area::BBlock, Area::CentralPark, Area::RajivChowk]
+fn status(session: &Session, outcome: Option<Outcome>) -> Value {
+    let progress = &session.progress;
+    let content = session.content;
+    let mut access: serde_json::Map<_, _> = [Area::BBlock, Area::CentralPark, Area::RajivChowk]
         .into_iter()
         .map(|area| {
             (
@@ -96,6 +144,13 @@ fn status(progress: &Progress, content: Content, outcome: Option<Outcome>) -> Va
             )
         })
         .collect();
+    if session.preview {
+        let area = Area::PalikaTerrace;
+        access.insert(
+            area.id().into(),
+            json!(access_name(progress.access(area, content))),
+        );
+    }
     let next = progress.next(content).map(|step| {
         json!({
             "command": step.command.id(),
@@ -129,16 +184,17 @@ fn command(args: &[OsString]) -> Result<Value> {
         "starter" => Content::default(),
         "park" => Content {
             central_park: true,
-            rajiv_chowk: false,
+            ..Content::default()
         },
-        "all" => Content {
+        mode @ ("all" | "all+palika") => Content {
             central_park: true,
             rajiv_chowk: true,
+            palika_terrace: mode == "all+palika",
         },
         _ => return Err("Unknown mission-area availability".into()),
     };
     if mode == "status" && args.len() == 3 {
-        return Ok(status(&load(path)?, content, None));
+        return Ok(status(&session(path, content)?, None));
     }
     if mode != "act" || args.len() != 6 {
         return Err("Expected status or act with a snapshot, action and stop".into());
@@ -155,13 +211,18 @@ fn command(args: &[OsString]) -> Result<Value> {
         .truncate(false)
         .open(sibling(path, ".lock")?)?;
     lock.try_lock()?;
-    let mut progress = load(path)?;
-    if progress != expected {
+    let mut current = session(path, content)?;
+    if current.progress != expected {
         return Err("Mission progress changed in another window; refresh and try again".into());
     }
-    let outcome = progress.apply(action, actual_stop, content)?;
-    save(path, &progress)?;
-    Ok(status(&progress, content, Some(outcome)))
+    let outcome = current
+        .progress
+        .apply(action, actual_stop, current.content)?;
+    save(&current.target, &current.progress)?;
+    if current.preview && outcome == Outcome::Unlocked(Area::RajivChowk) {
+        current = session(path, content)?;
+    }
+    Ok(status(&current, Some(outcome)))
 }
 
 fn main() {

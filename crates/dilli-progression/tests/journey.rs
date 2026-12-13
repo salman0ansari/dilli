@@ -11,6 +11,7 @@ use dilli_progression::{
 const READY: Content = Content {
     central_park: true,
     rajiv_chowk: true,
+    palika_terrace: false,
 };
 const ROUTE: [(&str, Stop, Outcome); 6] = [
     ("sketchbook.accept", BBlockArcade, Accepted(LostSketchbook)),
@@ -146,6 +147,7 @@ fn every_command_at_every_stop_and_readiness_is_checked_before_commit() {
                     let content = Content {
                         central_park: mask & 1 != 0,
                         rajiv_chowk: mask & 2 != 0,
+                        palika_terrace: false,
                     };
                     let expected = if n != index {
                         Err(Error::UnexpectedCommand)
@@ -257,4 +259,90 @@ fn reset_uses_a_new_ledger_and_corrupt_or_foreign_records_do_not_replace_either(
     assert_eq!(finished.access(RajivChowk, READY), Unlocked);
     fresh.restore(&record).unwrap();
     assert_eq!(fresh, finished);
+}
+
+#[test]
+fn the_garden_errand_is_explicit_and_needs_both_old_unlocks() {
+    use dilli_progression::{Area::PalikaTerrace, Mission::GardenHandbill, Stop::*};
+    let preview = Content {
+        palika_terrace: true,
+        ..READY
+    };
+    for done in 0..=6 {
+        let old = after(done);
+        let original = old.snapshot();
+        let mut p = Progress::from_snapshot(&original).unwrap();
+        assert_eq!(p.active(), old.active());
+        assert_eq!(p.access(PalikaTerrace, READY), Disabled);
+        assert_eq!(p.access(PalikaTerrace, preview), Locked);
+        assert_eq!(
+            p.access(CentralPark, preview),
+            old.access(CentralPark, READY)
+        );
+        assert_eq!(p.access(RajivChowk, preview), old.access(RajivChowk, READY));
+        if done < 6 {
+            assert_eq!(p.next(preview), old.next(READY));
+            assert_eq!(
+                p.apply("palika.accept".parse().unwrap(), ParkSouthPath, preview),
+                Err(Error::UnexpectedCommand)
+            );
+            assert_eq!(p.snapshot(), original);
+            continue;
+        }
+        let offer = p.next(preview).unwrap();
+        assert_eq!((offer.mission, offer.stop), (GardenHandbill, ParkSouthPath));
+        for content in [
+            READY,
+            Content {
+                central_park: false,
+                ..preview
+            },
+            Content {
+                rajiv_chowk: false,
+                ..preview
+            },
+        ] {
+            assert!(p.next(content).is_none());
+            assert_eq!(
+                p.apply(offer.command, ParkSouthPath, content),
+                Err(Error::ContentUnavailable)
+            );
+        }
+        assert_eq!(
+            p.apply(offer.command, GardenSteps, preview),
+            Err(Error::WrongStop)
+        );
+        assert_eq!(p.snapshot(), original);
+        assert_eq!(
+            p.apply(offer.command, ParkSouthPath, preview),
+            Ok(Accepted(GardenHandbill))
+        );
+        p = Progress::from_snapshot(&p.snapshot()).unwrap();
+        assert_eq!(p.active(), Some(GardenHandbill));
+        assert!(!p.can_enter(Some(PalikaTerrace), preview));
+        assert!(p.next(READY).is_none());
+        let delivery = p.next(preview).unwrap();
+        assert_eq!(delivery.stop, GardenSteps);
+        assert_eq!(
+            p.apply(delivery.command, ParkSouthPath, preview),
+            Err(Error::WrongStop)
+        );
+        assert_eq!(
+            p.apply(delivery.command, GardenSteps, preview),
+            Ok(Outcome::Unlocked(PalikaTerrace))
+        );
+        let completed = p.snapshot();
+        assert!(completed.len() < 256);
+        assert_eq!(Progress::from_snapshot(&completed), Ok(p.clone()));
+        assert_eq!(p.active(), None);
+        assert!(p.next(preview).is_none());
+        assert_eq!(
+            p.apply(delivery.command, GardenSteps, preview),
+            Err(Error::UnexpectedCommand)
+        );
+        for area in [BBlock, CentralPark, RajivChowk, PalikaTerrace] {
+            assert!(p.can_enter(Some(area), preview));
+        }
+        assert_eq!(p.access(PalikaTerrace, READY), Disabled);
+    }
 }

@@ -109,3 +109,66 @@ state. It should end with `DILLI_TEST_MAPPED_MISSION_ROUTE_OK`.
 [Maps, material rights, and accuracy limits](../docs/real-world-source.md)
 
 For the separate opt-in background actor, see [the local pedestrian preview](PEDESTRIAN.md).
+
+## Optional prototype: The garden handbill
+
+The terrace export and the errand are **separate switches**. The ordinary
+ring stays a two-job game. Exporting the terrace alone leaves its public
+garden freely walkable. The extra launch flag gates only the new garden past
+the former south edge, not the old crossing, steps, or northern paths.
+
+Use a separate copy of the prepared project above. Rebuild the local mission
+helper from this revision. From the repository root on Linux:
+
+```sh
+cargo build --locked -p dilli-progression --bin dilli-missions
+cp "${CARGO_TARGET_DIR:-target}/debug/dilli-missions" godot/bin/
+cargo run --locked -p dilli-streets --example export -- --palika-terrace \
+  data/connaught-place/ring-excerpt.json godot/assets/connaught-place.glb
+godot --headless --path godot --editor --import
+godot --path godot --rendering-method forward_plus -- --palika-errand
+```
+
+After completing both B Block jobs, press **E** on Central Park’s south path
+to collect a handbill for Noor’s fictional event. Press **E** again at the
+garden steps to drop it off. Only the drop-off opens the terrace. The garden
+then stays open without an active mission, including after a restart. There’s
+no new character model, market interior, or claim about real access.
+
+The two original errands still use `user://dilli-progression-v1.txt`. The
+first explicit handbill action creates a separate `.palika-v1` sibling;
+walking, checking the offer, or taking the new job never rewrites a completed
+original record. The sibling cannot grant either old unlock. It’s ignored
+outside this preview. Unverified geometry, an old helper, or an invalid
+sibling hides the errand without overwriting existing progress. The optional
+background walker is specific to the original export and stays off here.
+
+To test in a **fresh disposable** Linux profile, use the prepared terrace build:
+
+```sh
+qa="$(mktemp -d)"
+(
+  set -e
+  export XDG_DATA_HOME="$qa/data" XDG_CONFIG_HOME="$qa/config" XDG_CACHE_HOME="$qa/cache"
+  probe() {
+    name="$1"; shift
+    godot --headless --path godot --fixed-fps 60 --script "res://tests/$name.gd" -- "$@"
+  }
+  probe mission_boundaries --palika-errand
+  probe mission_route
+  probe palika_route
+  probe handbill_checks
+  probe handbill_checks --palika-errand
+  probe handbill_route --palika-errand
+  probe palika_route --palika-errand
+)
+```
+
+This earns the original two unlocks normally, checks both sides of the new
+gate and a planner detour, completes the errand, then repeats the garden loop
+after reload. The tests never inject player progress.
+
+![The garden terrace opens after a handbill delivery](../docs/screenshots/palika-terrace-handbill.webp)
+
+Native developer capture on the opt-in prototype branch. Untested skyline
+details remain placeholder volumes.

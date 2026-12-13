@@ -8,7 +8,7 @@
 //! use dilli_progression::{Area, Content, Progress, Stop};
 //!
 //! let mut progress = Progress::new();
-//! let content = Content { central_park: true, rajiv_chowk: false };
+//! let content = Content { central_park: true, ..Content::default() };
 //! assert!(progress.can_enter(Some(Area::BBlock), content));
 //! let offer = progress.next(content).unwrap();
 //! // Only on player confirmation at the verified B Block arcade anchor:
@@ -32,6 +32,8 @@ use catalog::{Phase, STEPS};
 pub struct Content {
     pub central_park: bool,
     pub rajiv_chowk: bool,
+    /// A separately enabled, verified public garden extension.
+    pub palika_terrace: bool,
 }
 
 impl Content {
@@ -40,6 +42,7 @@ impl Content {
             Area::BBlock => true,
             Area::CentralPark => self.central_park,
             Area::RajivChowk => self.rajiv_chowk,
+            Area::PalikaTerrace => self.palika_terrace && self.central_park && self.rajiv_chowk,
         }
     }
 }
@@ -85,7 +88,7 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// The two quests form a chain. Each reachable ledger is exactly one prefix of
+/// The quests form a chain. Each reachable ledger is exactly one prefix of
 /// STEPS. Only the in-memory cursor uses an index; the save contains stable IDs.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Progress {

@@ -167,10 +167,10 @@ func _plan(p: Vector2, goal: Vector2) -> void:
 	for i in range(_path.size() - 2, -1, -1):
 		_remaining[i] = _remaining[i + 1] + _path[i].distance_to(_path[i + 1])
 
-func hint(p: Vector2, goal: Vector2, park_open: bool, metro_open: bool) -> Dictionary:
+func hint(p: Vector2, goal: Vector2, park_open: bool, metro_open: bool, terrace_open: bool = false) -> Dictionary:
 	if not p.is_finite() or not goal.is_finite() or not _ready_to_plan():
 		return {}
-	_model.set_access(park_open, metro_open)
+	_model.set_access(park_open, metro_open, terrace_open)
 	if _last_goal != goal or _last_access != _model.access:
 		_plan(p, goal)
 	elif _path.size() < 2:
