@@ -20,11 +20,19 @@ var mapped_surfaces: Dictionary = {}
 var display_glass := ShaderMaterial.new()
 var estimated_landscaping := false
 var illustrative_parking := false
+var illustrative_sky := false
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	rng.seed = 4500
-	light_street()
+	var user_args := OS.get_cmdline_user_args()
+	if user_args.has("--msaa4"):
+		var view := get_viewport()
+		view.use_taa = false
+		view.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		view.msaa_3d = Viewport.MSAA_4X
+		print("DILLI_MSAA_4X_REQUESTED")
+	light_street(user_args.has("--illustrative-sky"))
 	make_materials()
 	if ResourceLoader.exists("res://assets/connaught-place.glb") and FileAccess.file_exists("res://assets/connaught-place.json"):
 		var packed := load("res://assets/connaught-place.glb") as PackedScene
@@ -83,11 +91,13 @@ func show_credit() -> CanvasLayer:
 			label.text += " / illustrative planting"
 		if illustrative_parking:
 			label.text += " / illustrative parked cars"
+		if illustrative_sky:
+			label.text += " / illustrative sky"
 	hud.add_child(label)
 	add_child(hud)
 	return hud
 
-func light_street() -> void:
+func light_street(use_illustrative_sky := false) -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sk := Sky.new()
@@ -124,6 +134,19 @@ func light_street() -> void:
 	sun.directional_shadow_split_3 = 0.55
 	sun.shadow_blur = 1.3
 	add_child(sun)
+	if use_illustrative_sky:
+		var sky_shader := load("res://shaders/delhi_sky.gdshader") as Shader
+		if sky_shader != null:
+			var afternoon := ShaderMaterial.new()
+			afternoon.shader = sky_shader
+			afternoon.set_shader_parameter("toward_sun", sun.global_basis.z.normalized())
+			var static_sky := Sky.new()
+			static_sky.process_mode = Sky.PROCESS_MODE_QUALITY
+			static_sky.radiance_size = Sky.RADIANCE_SIZE_256
+			static_sky.sky_material = afternoon
+			env.sky = static_sky
+			illustrative_sky = true
+			print("DILLI_ILLUSTRATIVE_SKY")
 
 func material(tint: Color, roughness: float, asset: String = "", repeat_scale: float = 1.0) -> StandardMaterial3D:
 	var out := StandardMaterial3D.new()

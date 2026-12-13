@@ -58,6 +58,10 @@ The standard build uses a single compressed street mesh. An
 cullable mesh chunks with a lossless Godot import, without
 changing the map, collisions, or saved progression.
 
+For an optional authored sky or smoother thin geometry, see
+[the visual flags and their measured cost](../docs/render-options.md).
+The default renderer settings remain unchanged.
+
 ## Native rendering checkpoint
 
 ![The Connaught Place arcade and its reconstructed curb, with illustrative trees and parked cars](../docs/screenshots/connaught-place-curbside.webp)
