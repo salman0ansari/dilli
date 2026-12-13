@@ -2,6 +2,7 @@ extends Node3D
 ## Optional mapped quests. The local Rust bridge owns transitions and saves;
 ## this host only binds mapped areas and checks the player's physical position.
 
+const Boundary := preload("res://mission_boundary.gd")
 const STORY_RADIUS := 2.35
 const STARTER := "b-block"
 const PARK := "central-park"
@@ -104,7 +105,7 @@ func _store_zone(id: String, raw: Variant) -> void:
 
 func _zone_at(position: Vector2) -> String:
 	for key: String in zones:
-		if Geometry2D.is_point_in_polygon(position, zones[key]):
+		if Boundary.contains(position, zones[key]):
 			return key
 	return STARTER
 
@@ -114,28 +115,15 @@ func _is_open(area: String) -> bool:
 func allow_walk(from: Vector3, to: Vector3) -> bool:
 	var origin := Vector2(from.x, from.z)
 	var destination := Vector2(to.x, to.z)
-	if origin.is_equal_approx(destination):
+	# A small real step can still cross an edge. Relative world-coordinate
+	# equality treats millimetres of movement at B Block as stationary.
+	if origin == destination:
 		gate_notice = ""
 		return true
 	for key: String in zones:
 		if _is_open(key):
 			continue
-		var polygon: PackedVector2Array = zones[key]
-		if Geometry2D.is_point_in_polygon(origin, polygon):
-			# Defensive exit. Loading cannot strand a player inside an area
-			# on a profile where this geometry is disabled or newly locked.
-			continue
-		var hit := Geometry2D.is_point_in_polygon(destination, polygon)
-		if not hit:
-			# Check the segment so a thin/concave boundary cannot be crossed
-			# between endpoints. The path is short (one CharacterBody tick).
-			for index in polygon.size():
-				var crossing: Variant = Geometry2D.segment_intersects_segment(
-					origin, destination, polygon[index], polygon[(index + 1) % polygon.size()])
-				if crossing != null:
-					hit = true
-					break
-		if hit:
+		if Boundary.blocks(origin, destination, zones[key]):
 			gate_notice = "%s unlocks after %s." % [TITLES[key], PREREQUISITES[key]]
 			return false
 	gate_notice = ""

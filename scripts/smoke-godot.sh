@@ -52,6 +52,17 @@ if ! timeout 180 "$godot_bin" --headless --path godot --audio-driver Dummy --edi
     cat "$scratch/import.log" >&2
     exit 1
 fi
+# Run gate regressions with their own fresh profile before the mission journey.
+mkdir -p "$scratch/boundary-profile"/{data,config,cache,runtime}
+chmod 700 "$scratch/boundary-profile/runtime"
+XDG_DATA_HOME="$scratch/boundary-profile/data" \
+XDG_CONFIG_HOME="$scratch/boundary-profile/config" \
+XDG_CACHE_HOME="$scratch/boundary-profile/cache" \
+XDG_RUNTIME_DIR="$scratch/boundary-profile/runtime" \
+    timeout 180 "$godot_bin" --headless --path godot --audio-driver Dummy --fixed-fps 240 \
+    --script res://tests/mission_boundaries.gd "${godot_args[@]}" 2>&1 | tee "$scratch/boundaries.log"
+grep -qx 'DILLI_TEST_MISSION_BOUNDARIES_OK' "$scratch/boundaries.log"
+
 timeout 180 "$godot_bin" --headless --path godot --audio-driver Dummy --fixed-fps 240 \
     --script res://tests/mission_route.gd "${godot_args[@]}" 2>&1 | tee "$scratch/route.log"
 grep -qx 'DILLI_TEST_MAPPED_MISSION_ROUTE_OK' "$scratch/route.log"

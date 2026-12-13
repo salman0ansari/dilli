@@ -142,6 +142,10 @@ func _run() -> void:
 	await _load_street()
 	_require(complete == street.missions.state.get("snapshot"), "Restart rolled back or changed progress")
 	_require(_is_open("central-park") and _is_open("rajiv-chowk") and street.missions.state.active == null, "Restart lost a free-roam unlock")
+	_require(await _follow(routes.arrival), "Starter B Block blocked after reload")
+	_require(await _follow(routes.park), "Unlocked park blocked after reload")
+	_require(await _follow(routes.metro), "Unlocked Gate 1 exterior blocked after reload")
+	_require(street.missions.state.active == null, "Revisiting started a mission")
 	if failure == 0:
 		print("DILLI_TEST_MAPPED_MISSION_ROUTE_OK")
 	quit(failure)
