@@ -18,7 +18,7 @@ if [ "${1-}" = --check ]; then
 fi
 for option do
     case "$option" in
-        --palika-errand|--estimated-landscaping|--footsteps|--illustrative-parking|--illustrative-sky|--illustrative-glazing|--msaa4|--clear-day) ;;
+        --palika-errand|--estimated-landscaping|--footsteps|--illustrative-parking|--illustrative-sky|--illustrative-glazing|--msaa4|--clear-day|--late-afternoon) ;;
         *) echo 'Unknown option. See START-HERE.txt. If using --check, put it first.' >&2; exit 2 ;;
     esac
 done

@@ -47,8 +47,10 @@ Launch with any combination of these switches, for example:
 --msaa4          Smoother edges, at a higher graphics cost.
 --illustrative-parking  Adds parked cars with collision.
 --illustrative-glazing  Adds invented window details.
---illustrative-sky      Changes the sky.
+--illustrative-sky      Adds high clouds.
 --clear-day      Less haze in the arcade, still hazy across the ring.
+--late-afternoon Lower sun, long shadows and warm shopfronts.
+                 Combine with --clear-day or --illustrative-sky if desired.
 
 SAVES
 Each visit starts at B Block. Earlier Connaught previews share this

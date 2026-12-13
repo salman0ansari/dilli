@@ -1,4 +1,4 @@
-# Optional glazing, sky, haze and edge quality
+# Optional light, glazing, sky, haze and edge quality
 
 The default glass, sky, display settings and geometry are unchanged. In the native
 Godot Forward+ build, pass optional arguments after `--`:
@@ -21,6 +21,9 @@ godot --path godot --rendering-method forward_plus -- --illustrative-sky --msaa4
 - **`--clear-day`** keeps nearby shopfronts clear while the far side of the
   ring still fades into haze. The default is the original hazier afternoon.
   This is an art direction choice, not live weather. It works with either sky.
+- **`--late-afternoon`** lowers the sun in the west and brings out the
+  lights in the display windows. This is one fixed look, not a clock.
+  Add `--illustrative-sky` for high clouds or `--clear-day` for less haze.
 - **`--msaa4`** requests four samples for 3D edges. This replaces any active TAA
   and screen-space edge filter; it is not a combined sharpening preset.
   The Vulkan backend may use a lower sample count if the requested
@@ -30,6 +33,42 @@ The flags can be used independently or combined with the optional illustrative
 parking and planting flags. They do not change collision, mission availability,
 or player saves. Mesh layout is a separate option:
 [spatial export and lossless import](spatial-export.md).
+
+## A later walk through B Block
+
+Step under the Inner Circle sign and look along the bookshop windows.
+The columns stay cool in the shade. Light from the displays spills onto
+the stone, while the low sun catches the pavement outside.
+
+| Default | `--late-afternoon` |
+| --- | --- |
+| ![Daylight between the columns of B Block](screenshots/b-block-daylight.webp) | ![Warm shop lights on the same paving under a low western sun](screenshots/b-block-late-afternoon.webp) |
+
+Both views are from the same walk in Godot 4.7.2 Forward+ at 1440×900
+on software Vulkan. No other visual options were set.
+
+```sh
+godot --path godot --rendering-method forward_plus -- --late-afternoon
+```
+
+A Linux preview built from this source also accepts `./Play --late-afternoon`.
+Older builds do not. The option is visual only: it leaves the camera,
+exposure, gates, routes and saves alone.
+
+The sky and directional shadows use the same sun direction. Two display
+headers per block in B, D and E cast short pools of light, not extra
+shadows. Each light is fitted to an existing pane in the exterior mesh,
+reaches at most 4.45 m and fades out between 24 and 34 m from the camera.
+If a pane no longer matches, its light is skipped. The shop lighting is an
+artistic choice, not a survey of real shops.
+
+To check the full ring with the local mission helper, use a fresh profile
+for each run. Repeat without `--late-afternoon` for the daylight control:
+
+```sh
+XDG_DATA_HOME="$(mktemp -d)" godot --headless --audio-driver Dummy --path godot \
+  --fixed-fps 60 --script res://tests/late_afternoon.gd -- --late-afternoon
+```
 
 ## Same walk, different visibility
 

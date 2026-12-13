@@ -5,6 +5,9 @@ shader_type sky;
 // samples the same map used by polished paint, glass and diffuse bounce.
 uniform vec3 toward_sun = vec3(-0.340626, 0.766044, 0.545115);
 
+uniform bool late_afternoon = false;
+uniform bool high_clouds = true;
+
 float hash_cloud(vec2 p) {
     vec3 q = fract(p.xyx * vec3(0.1271, 0.11369, 0.13787));
     q += dot(q, q.yzx + 17.19);
@@ -38,13 +41,29 @@ vec3 atmosphere(vec3 d, vec3 sun) {
     float mu = clamp(dot(d, sun), -1.0, 1.0);
     float warmth = smoothstep(-0.27, 0.71, mu);
     vec3 horizon = mix(vec3(0.588, 0.646, 0.700), vec3(0.613, 0.633, 0.631), warmth);
+    vec3 west = vec3(0.0);
+    if (late_afternoon) {
+        // Cool shade faces east; most of the warm veil is near the west.
+        horizon = mix(vec3(0.32, 0.39, 0.48), vec3(1.04, 0.51, 0.21), warmth * warmth);
+        float separation = 1.0 - mu;
+        west = vec3(0.72, 0.32, 0.11) * exp(-4.8 * separation);
+        if (!high_clouds) {
+            west += vec3(1.2, 0.54, 0.18) * exp(-75.0 * separation);
+        }
+    }
     if (elevation < 0.0) {
         // Dark lower hemisphere for the street; continuous horizon.
-        return mix(vec3(0.0385, 0.0423, 0.0455), horizon,
+        return mix(vec3(0.0385, 0.0423, 0.0455), horizon + west,
             pow(max(0.0, 1.0 + elevation), 50.0));
     }
     float haze = pow(max(0.0, 1.0 - elevation), 6.84);
     vec3 color = mix(vec3(0.0361, 0.1915, 0.4135), horizon, haze);
+    if (late_afternoon) {
+        color = mix(vec3(0.028, 0.095, 0.235), horizon, pow(max(0.0, 1.0 - elevation), 4.75)) + west;
+        if (!high_clouds) {
+            return color;
+        }
+    }
     // Plane projection flattens the wisps toward the dusty horizon.
     // Offset the denominator to keep a finite footprint at grazing angles.
     vec2 plane = d.xz / (d.y + 0.165);
@@ -63,6 +82,9 @@ vec3 atmosphere(vec3 d, vec3 sun) {
     float air = smoothstep(0.081, 0.28, d.y) * (1.0 - 0.68 * smoothstep(0.51, 0.96, d.y));
     float opacity = air * (0.258 * cover + 0.141 * veil);
     vec3 silver = mix(vec3(0.477, 0.533, 0.599), vec3(0.635, 0.64, 0.625), warmth);
+    if (late_afternoon) {
+        silver = mix(vec3(0.275, 0.32, 0.42), vec3(0.995, 0.56, 0.275), warmth);
+    }
     color = mix(color, silver * (0.86 + 0.19 * depth), opacity);
     float angle = 1.0 - mu;
     float glow = 0.29 * exp(-67.5 * angle) + 0.72 * exp(-347.0 * angle);
