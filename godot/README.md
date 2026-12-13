@@ -114,6 +114,10 @@ or materials before updating the pinned asset digest in the script.
 Native Godot Forward+ preview with optional illustrative cars and planting
 enabled. Shop displays are original dressing, not reproductions of real shops.
 
+The [A and B Block exit signs](../docs/arcade-exits.md) point through
+the colonnades toward Inner Circle. Both crossings are reachable before
+taking an errand.
+
 [See the in-game Gate 1 exterior after unlocking it](../docs/screenshots/rajiv-chowk-gate-1.webp).
 The bilingual sign is fitted wayfinding for the recreation. No station interior
 or current real-world access is implied.
