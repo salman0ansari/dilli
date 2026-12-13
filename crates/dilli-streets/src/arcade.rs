@@ -4,6 +4,9 @@ use super::mesh::{Builder, Dice, V, linear};
 use super::{Material, Material::*, Point, Scene};
 use serde_json::{Value, json};
 
+mod palika_side;
+pub(super) use palika_side::draw as palika_relief;
+
 pub(super) const WALKWAY: f32 = 3.65;
 pub(super) const SOFFIT: f32 = 4.42;
 const FLOOR: f32 = 0.068;

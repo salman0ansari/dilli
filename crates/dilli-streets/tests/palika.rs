@@ -12,6 +12,7 @@ fn map() -> DistrictMap {
 }
 
 const CENTRE: &str = "way/1566307660";
+const FACING: &str = "way/1412503962";
 
 fn checked_parts<'a>(scene: &'a Street, part: &Value) -> (&'a Batch, &'a [u32]) {
     let mesh = scene
@@ -49,6 +50,91 @@ fn same_draw(old: &Street, new: &Street, original: &Value, variant: &Value) {
             assert_eq!(left.colors[i], right.colors[j]);
         }
     }
+}
+
+// Only the new draw suffix may differ; the original Inner Circle arcade,
+// its material attributes and the ground collision ring stay untouched.
+fn side_limits(old: &Street, new: &Street, x: &Value, y: &Value) {
+    let mut prefix = y.clone();
+    let detail = prefix["fitting"]
+        .as_object_mut()
+        .unwrap()
+        .remove("palika_side")
+        .unwrap();
+    assert_eq!(detail["dimensions"], "estimated");
+    for key in [
+        "arcade",
+        "entrance",
+        "interior",
+        "current_condition_verified",
+    ] {
+        assert_eq!(detail[key], false);
+    }
+    assert_eq!(detail["bands_only"], json!([11, 12]));
+    assert_eq!(
+        detail["windows"],
+        json!([
+            {"source_vertices":[10,11],"upper":false,"bays":9},
+            {"source_vertices":[10,11],"upper":true,"bays":9},
+            {"source_vertices":[12,13],"upper":false,"bays":7},
+            {"source_vertices":[12,13],"upper":true,"bays":8}
+        ])
+    );
+    let building = new.manifest["buildings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["id"] == FACING)
+        .unwrap();
+    let wall: Vec<Point> = serde_json::from_value(building["outer"].clone()).unwrap();
+    let roof: Vec<Point> = serde_json::from_value(y["roof_outline"].clone()).unwrap();
+    let mut tris = 0;
+    let mut glass = 0;
+    for (k, part) in y["primitives"].as_array().unwrap().iter().enumerate() {
+        let (mesh, ids) = checked_parts(new, part);
+        let count = &x["primitives"][k]["index_count"];
+        let extra = &ids[count.as_u64().unwrap() as usize..];
+        prefix["primitives"][k]["index_count"] = count.clone();
+        if extra.is_empty() {
+            continue;
+        }
+        assert!(matches!(
+            mesh.material,
+            Material::Steel | Material::Glass | Material::Plaster
+        ));
+        tris += extra.len() / 3;
+        for &ix in extra {
+            let i = ix as usize;
+            let [east, y, south] = mesh.positions[i];
+            assert!((0.0..=10.3).contains(&y));
+            let n = mesh.normals[i];
+            let t = mesh.tangents[i];
+            assert!((n[0].hypot(n[1]).hypot(n[2]) - 1.).abs() < 0.001);
+            assert!((n[0] * t[0] + n[1] * t[1] + n[2] * t[2]).abs() < 0.001);
+            assert!(mesh.uvs[i].iter().all(|v| v.is_finite()));
+            let (rim, depth) = if y < 4.40 {
+                (&wall, 0.081)
+            } else {
+                (&roof, 0.321)
+            };
+            // Each vertex must stay on a single original source segment;
+            // ground relief must fit inside the 0.18 m collision wall.
+            assert!((10..=12).any(|k| {
+                let ([x, z], [u, w]) = (rim[k], rim[k + 1]);
+                let len = (u - x).hypot(w - z);
+                let along = ((east - x) * (u - x) + (south - z) * (w - z)) / len;
+                let out = ((east - x) * (w - z) - (south - z) * (u - x)) / len;
+                (0.32..=len - 0.32).contains(&along) && (-0.032..=depth).contains(&out)
+            }));
+            if mesh.material == Material::Glass {
+                assert!(mesh.normals[i][0] < -0.99, "glazing must face west");
+                glass += 1;
+            }
+        }
+    }
+    assert_eq!(glass, (9 + 9 + 7 + 8) * 8 * 6);
+    assert!((1..4096).contains(&tris));
+    same_draw(old, new, x, &prefix);
 }
 
 fn shell_limits(new: &Street, feature: &Value) {
@@ -109,6 +195,8 @@ fn optional_terrace_keeps_the_previous_walk_and_all_unrelated_geometry() {
             assert_eq!(x["id"], y["id"]);
             assert_eq!(x["roof_outline"], y["roof_outline"]);
             shell_limits(&new, y);
+        } else if x["id"] == FACING {
+            side_limits(&old, &new, x, y);
         } else {
             same_draw(&old, &new, x, y);
         }
@@ -151,7 +239,7 @@ fn optional_terrace_keeps_the_previous_walk_and_all_unrelated_geometry() {
         ]
         .contains(&left.material)
         {
-            // Every non-shell draw in these batches was compared independently above.
+            // Both local changes and every unrelated draw were checked above.
             continue;
         }
         assert!(right.positions.starts_with(&left.positions));
@@ -263,5 +351,38 @@ fn shell_requires_the_mapped_footprint_and_unmeasured_height() {
             f.points[1][1] += 1.;
         }
         assert!(build_palika_preview(&map).is_err());
+    }
+}
+
+#[test]
+fn palika_side_requires_the_reviewed_public_exterior() {
+    for change in [
+        "missing",
+        "shift",
+        "reverse",
+        "levels",
+        "height",
+        "underground",
+        "courtyard",
+    ] {
+        let mut map = map();
+        let f = map.features.iter_mut().find(|f| f.id == FACING).unwrap();
+        match change {
+            "missing" => f.id = "unreviewed".into(),
+            "shift" => f.points[12][0] += 0.02,
+            "reverse" => f.points.reverse(),
+            "levels" => {
+                f.tags.insert("building:levels".into(), "4".into());
+            }
+            "height" => {
+                f.tags.insert("height".into(), "10.3".into());
+            }
+            "underground" => {
+                f.tags.insert("layer".into(), "-1".into());
+            }
+            "courtyard" => f.holes.push(vec![[304., 15.], [305., 15.], [305., 16.]]),
+            _ => unreachable!(),
+        }
+        assert!(build_palika_preview(&map).is_err(), "{change}");
     }
 }

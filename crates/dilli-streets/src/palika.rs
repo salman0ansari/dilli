@@ -5,6 +5,7 @@ use super::mesh::V;
 use super::{Bounds, DistrictMap, Feature, Kind, Material::Pavers, Point, Scene, Street};
 use serde_json::{Value, json};
 
+pub(super) const FACING: &str = "way/1412503962";
 const PARK: &str = "way/485053607";
 const POINT: &str = "node/5810150756";
 const STEPS: &str = "way/1306311539";
@@ -16,6 +17,19 @@ const END: Point = [217.68, 73.29];
 /// Extend only the reviewed park footprint beyond the old south wall. This
 /// experiment does not grant mission access or change any existing gate.
 pub fn build_palika_preview(map: &DistrictMap) -> Result<Street, String> {
+    // The side relief belongs to the reviewed end of the F sector only.
+    // The existing Inner Circle run verifies the complete ordered outline,
+    // including the step on the Palika side. Do not refit a changed map.
+    let f = source(map, FACING, Kind::Building)?;
+    let rim = geo::ring(&f.points)?;
+    if f.tag("building") != "commercial"
+        || f.tag("building:levels") != "3"
+        || !f.tag("height").is_empty()
+        || !f.holes.is_empty()
+        || super::evidence::verified_runs(FACING, &rim) != [vec![14, 15, 16]]
+    {
+        return Err("recheck the Palika-facing outline and estimated levels".into());
+    }
     super::build_variant(map, true)
 }
 

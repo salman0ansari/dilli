@@ -276,6 +276,12 @@ pub(super) fn building(scene: &mut Scene, f: &Feature) -> Result<Value, String> 
     }
     let top = if cornice < height { &footprint } else { &roof };
     geo::surface(&mut scene.b, top, &f.holes, height, Concrete, 0xc8c5bd)?;
+    if scene.terrace && f.id == super::palika::FACING {
+        // Add only surface relief after the ordinary mesh, using both
+        // outlines: the ground wall turns short of the original upper rim.
+        fitted["palika_side"] =
+            super::arcade::palika_relief(&mut scene.b, &roof, &footprint, height);
+    }
     let state = match (arcade, label) {
         (true, Some(_)) => "fitted_colonnade",
         (true, None) => "estimated_colonnade",

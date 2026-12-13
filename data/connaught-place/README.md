@@ -120,6 +120,11 @@ grilles, louvres, finish and colours are original estimates. The recesses
 are closed. There is no new door, interior, light source or observation of
 the market below. No photograph, plan or third-party model is bundled.
 
+**Garden skyline.** The optional export also fits the two west-facing walls
+of one mapped F-sector footprint across the radial. The stepped trim and
+divided windows are estimates. The ordinary export, wall collisions and
+other buildings are unchanged. See the [view, evidence and limits](../../crates/dilli-streets/fitted-frontages.md#palika-side-elevation-optional-export-only).
+
 **Source supplement.** The original query skipped steps. The tiny separate
 [palika-steps.json](palika-steps.json) and the [QA walk](../../godot/tests/palika-route.json)
 are **© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)**,

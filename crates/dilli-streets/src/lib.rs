@@ -238,6 +238,7 @@ pub struct Street {
 }
 
 struct Scene {
+    terrace: bool,
     b: Builder,
     center: Point,
     buildings: Vec<Value>,
@@ -393,6 +394,7 @@ fn build_variant(map: &DistrictMap, terrace: bool) -> Result<Street, String> {
         }
     }
     let mut scene = Scene {
+        terrace,
         inner: road.map(|f| (geo::line(&f.points), public_realm::road_width(f).0 * 0.5)),
         entries: curb::entries(map),
         junctions,
@@ -430,7 +432,7 @@ fn build_variant(map: &DistrictMap, terrace: bool) -> Result<Street, String> {
     public_realm::base(&mut scene, extent);
     let mut features = Vec::new();
     for f in &map.features {
-        let draw = if terrace && f.id == skylight::ID {
+        let draw = if scene.terrace && f.id == skylight::ID {
             skylight::draw
         } else {
             Scene::render

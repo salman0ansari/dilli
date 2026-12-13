@@ -37,3 +37,44 @@ Ranges are **zero-based vertex indices**, inclusive, on the raw way geometry or 
 **Accuracy boundary:** high confidence in block-level colonnade presence, estimated assignment to the listed park-facing segments. The evidence does not prove uninterrupted coverage, precise columns, a specific upper-window pattern, verified present-day height or floor count at any parcel. Neither plan provides new game geometry. The labels and text were checked for corroboration; no third-party imagery or drawing was traced or embedded.
 
 **Geometry input:** existing `ring-buildings-raw.json`, OSM base 2026-12-12T23:19:34Z, SHA-256 `bf2eadc219361a6d751e016515319e26a7a628a12c4024a89627449d38350976`. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). No additional map requests.
+
+## Palika side elevation (optional export only)
+
+The blank wall **to the right of the skylight** in the unlocked garden view
+is part of [way 1412503962](https://www.openstreetmap.org/way/1412503962).
+It is **not** the 14→16 colonnade above. In the supplied excerpt this last
+F-sector piece lies between Inner and Middle circles, immediately east of
+way 24577480. The two west-facing walls are about 30 m and 28 m long, with
+an 8 m step between them. This identifies the footprint, not a tenant.
+
+| Outer edge | Surface treatment in `--palika-terrace` |
+| --- | --- |
+| 10→11 and 12→13 | Divided, closed windows, shallow plaster piers, stepped bands and sills |
+| 11→12 | Bands only across the short return |
+| All other edges | No changes, including the original park-facing arcade |
+
+The Delhi Urban Art Commission's [Palika panorama, printed p. 14](https://duac.org.in/Upload/City%20Level%20Studies/Landscape%20studies/653972439395802.pdf#page=9)
+shows the light banded mass and dark bays beyond the garden. Its
+[existing structures plan, pp. 22–23](https://duac.org.in/Upload/City%20Level%20Studies/Landscape%20studies/653972439395802.pdf#page=13)
+and the NDMC block sheet above locate the step across the radial from the
+garden. [Arjuncm3's F-block exterior](https://commons.wikimedia.org/wiki/File:Colonnade_of_f_block.JPG)
+(2013, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)) is
+a reference for divided upper glazing, pale piers and projecting courses
+**in this sector**, not a close-up of this particular side.
+
+The glass colours, divisions, bay spacing and two tiers are illustrative.
+They are not a count of floors or windows. The original three-level tag
+still supplies the height estimate. The lower windows follow the existing
+ground wall, not the overhanging roof edge. No radial arcade, entrance,
+interior, sign or additional collision is inferred. Other plain buildings
+are still placeholder masses. No reference image or drawing is in the mesh.
+
+**View check.** At the eighth loop point in the [garden walk](../../godot/tests/palika-route.json),
+the captured game position was `(211.5931, 96.43295)`, looking at
+`(215.8, 1.15, 84.7)`. At 1280 × 800, 69° vertical field of view, plan rays
+through columns 950, 1079 and 1230 hit roof edges 12→13, 11→12 and 10→11
+respectively. This is a native Godot Forward+ frame after the handbill
+unlock, with optional scenery effects off. The older skylight screenshots
+show the prior build and have not been replaced.
+
+![The garden loop and the stepped white frontage to the right of the skylight](../../docs/screenshots/palika-garden-frontage.webp)
