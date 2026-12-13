@@ -32,6 +32,13 @@ economy and save system. No existing game saves are modified by Godot.
 **Controls:** WASD walks, Shift runs, arrows look, click captures the mouse,
 E interacts at a marked meeting point, and Esc releases the mouse or quits.
 
+Hold **M** for a north-up pocket map. The blue arrow shows your current
+in-game position and facing. Numbers match the key, which names each public
+area and says whether it’s open or locked. The flag appears on the map after
+Central Park opens. Release M or switch windows to dismiss the map. Walking and
+looking around still work while it’s open, even when the map fills a small
+window. It doesn’t start a mission, plot routes, or write a save.
+
 The B Block arcade is open right away. Solve Noor's sketchbook errand to
 open the Central Park recreation, then complete the prints delivery to unlock
 the fitted Rajiv Chowk Gate 1 **exterior approach**. Once unlocked, either
@@ -106,6 +113,22 @@ The test walks the exported streets with the normal CharacterBody collisions,
 checks both gates, interacts through the game input handler, and reloads the saved
 state. It should end with `DILLI_TEST_MAPPED_MISSION_ROUTE_OK`.
 
+To test the pocket map in a prepared Linux build, use a fresh profile:
+
+```sh
+qa="$(mktemp -d)"
+(
+  export XDG_DATA_HOME="$qa/data" XDG_CONFIG_HOME="$qa/config" XDG_CACHE_HOME="$qa/cache"
+  godot --headless --path godot --fixed-fps 240 --script res://tests/pocket_map.gd &&
+  godot --headless --path godot --fixed-fps 240 --script res://tests/pocket_map.gd -- --map-journey &&
+  godot --headless --path godot --fixed-fps 240 --script res://tests/pocket_map.gd -- --map-unlocked
+)
+```
+
+The first and last checks cover the map before and after the unlocks, including
+320 × 240 layout, camera input, focus loss, and unchanged progress. The middle
+one repeats the physical journey with M held, using the normal mission hand-ins.
+
 [Maps, material rights, and accuracy limits](../docs/real-world-source.md)
 
 For the separate opt-in background actor, see [the local pedestrian preview](PEDESTRIAN.md).
@@ -116,6 +139,12 @@ The terrace export and the errand are **separate switches**. The ordinary
 ring stays a two-job game. Exporting the terrace alone leaves its public
 garden freely walkable. The extra launch flag gates only the new garden past
 the former south edge, not the old crossing, steps, or northern paths.
+
+On this game map, **Palika terrace** is absent from the ordinary export.
+The terrace-only build shows **Free roam preview**, not a completed job.
+When the errand is enabled, its row follows the saved game: **Locked** until
+hand-in, then **Open**. **Unavailable** means the game cannot verify access.
+The outline shows the playable extension only. It isn’t a guide to real access.
 
 Use a separate copy of the prepared project above. Rebuild the local mission
 helper from this revision. From the repository root on Linux:
@@ -168,7 +197,26 @@ This earns the original two unlocks normally, checks both sides of the new
 gate and a planner detour, completes the errand, then repeats the garden loop
 after reload. The tests never inject player progress.
 
+To check the map throughout the errand, repeat the sequence above in another
+empty profile with these probes instead:
+
+```sh
+  probe pocket_map
+  probe pocket_map --map-journey --palika-errand
+  probe pocket_map --map-unlocked
+  probe pocket_map --map-unlocked --palika-errand
+  probe pocket_handbill --palika-errand
+  probe pocket_map --map-unlocked --palika-errand
+  probe palika_route --palika-errand
+```
+
+Here `--map-unlocked` means the **original two** jobs are complete. The test
+reads the terrace state separately and keeps M held during the two job
+walks and the handbill delivery. No probe grants an unlock directly.
+
 ![The garden terrace opens after a handbill delivery](../docs/screenshots/palika-terrace-handbill.webp)
 
 Native developer capture on the opt-in prototype branch. Untested skyline
 details remain placeholder volumes.
+
+![The unlocked terrace on Dilli’s in-game pocket map](../docs/screenshots/palika-terrace-pocket-map.webp)
