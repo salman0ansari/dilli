@@ -6,6 +6,7 @@ const STORY_RADIUS := 2.35
 const STARTER := "b-block"
 const PARK := "central-park"
 const METRO := "rajiv-chowk"
+const METRO_SIGN_SOURCE := "node/928610585"
 const PROFILE := "user://dilli-progression-v1.txt"
 const TITLES := {PARK: "Central Park", METRO: "Rajiv Chowk Gate 1 exterior"}
 const PREREQUISITES := {PARK: "Noor’s lost sketchbook", METRO: "Prints for the park"}
@@ -21,6 +22,7 @@ var walker: CharacterBody3D
 var status_label: Label
 var marker: Label3D
 var gate_beacon: Label3D
+var metro_has_sign := false
 var executable_path := ""
 
 func attach(data: Dictionary, player: CharacterBody3D, hud: CanvasLayer) -> void:
@@ -47,6 +49,7 @@ func attach(data: Dictionary, player: CharacterBody3D, hud: CanvasLayer) -> void
 		var metro_hint := _point(metro_approach.get("at"))
 		if metro_hint.is_finite() and _zone_at(metro_hint) == METRO:
 			availability = "all"
+			metro_has_sign = _has_metro_sign(data.get("fixtures"), metro_hint)
 			gate_beacon = Label3D.new()
 			gate_beacon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			gate_beacon.position = Vector3(metro_hint.x, 2.05, metro_hint.y)
@@ -64,6 +67,21 @@ func attach(data: Dictionary, player: CharacterBody3D, hud: CanvasLayer) -> void
 	if not response.is_empty():
 		state = response
 	present()
+
+# Keep the legacy beacon for older exports. On the fitted exterior, the
+# physical sign supplies the station name; only show a distant mission hint.
+func _has_metro_sign(value: Variant, approach: Vector2) -> bool:
+	if not value is Array:
+		return false
+	for fixture: Variant in value:
+		if fixture is Dictionary and fixture.get("kind") == "wayfinding":
+			if fixture.get("source_id") != METRO_SIGN_SOURCE:
+				continue
+			var at := _point(fixture.get("at"))
+			if at.is_finite() and at.distance_to(approach) <= 20.0:
+				return true
+	return false
+
 
 func _point(value: Variant) -> Vector2:
 	if value is Array and value.size() == 2:
@@ -222,8 +240,16 @@ func present() -> void:
 	marker.visible = false
 	if gate_beacon != null:
 		var metro_at := Vector2(gate_beacon.position.x, gate_beacon.position.z)
-		gate_beacon.visible = _position().distance_to(metro_at) <= 45.0
-		gate_beacon.text = "राजीव चौक / RAJIV CHOWK\nGATE 1 · EXTERIOR" if _is_open(METRO) else "राजीव चौक / RAJIV CHOWK\nGATE 1 · LOCKED"
+		var metro_distance := _position().distance_to(metro_at)
+		var open := _is_open(METRO)
+		if metro_has_sign:
+			gate_beacon.visible = metro_distance > 8.0 and metro_distance <= 45.0
+			gate_beacon.text = "GATE 1 · EXTERIOR" if open else "GATE 1 · MISSION LOCKED"
+			if metro_distance <= 8.0 and gate_notice.is_empty():
+				lines.append("Rajiv Chowk Gate 1 exterior · Open" if open else "Rajiv Chowk Gate 1 exterior · Mission locked")
+		else:
+			gate_beacon.visible = metro_distance <= 45.0
+			gate_beacon.text = "राजीव चौक / RAJIV CHOWK\nGATE 1 · EXTERIOR" if open else "राजीव चौक / RAJIV CHOWK\nGATE 1 · LOCKED"
 	if bridge_issue != "":
 		lines.append(bridge_issue)
 	elif next is Dictionary and stops.has(next.get("stop")):

@@ -45,6 +45,14 @@ dimensions are illustrative. To enable separately labeled inferred landscaping,
 append `-- --estimated-landscaping` to the Godot launch command. It does not
 change rewards, access or saved progress. [Tree bake and provenance](TREE_ASSETS.md).
 
+The public-exterior sign is fitted game wayfinding, not a measured station sign
+or a reconstruction of any station interior. The mission gate remains a game
+rule. Parked cars are unbranded stage dressing on inferred bays and are off by
+default. To show and collide with them, launch with
+`godot --path godot --rendering-method forward_plus -- --illustrative-parking`.
+You can combine the two optional startup flags after the single `--`.
+No traffic, real car locations or access rules are inferred.
+
 ## Native rendering checkpoint
 
 ![The mapped Connaught Place arcade, with procedural shop displays and the optional mission prompt](../docs/screenshots/connaught-place-ring.webp)
@@ -64,7 +72,8 @@ run `bash scripts/smoke-godot.sh` from anywhere inside the repository. The scrip
 exports the exact commit, rebuilds the offline assets, and tests both landmarks
 in a disposable Godot profile. It ignores local generated files and player
 saves. Set `GODOT_BIN` if Godot is installed under a different command name.
-This tests gameplay and setup, not Forward+ visual quality.
+This tests gameplay and setup, not Forward+ visual quality. Pass `--illustrative-parking`
+to the smoke script to replay the same walk with car colliders enabled.
 
 Use an **empty disposable Godot user-data profile**; the test refuses to write
 into an existing mission save. On Linux:

@@ -353,3 +353,134 @@ fn mapped_tree_takes_precedence_over_landscaping_even_if_last() {
         assert!((p[0] - q[0]).hypot(p[1] - q[1]) >= 10.);
     }
 }
+
+#[test]
+fn crossing_paint_needs_a_tag_and_cuts_require_a_public_shared_node() {
+    let mut map = district(json!([
+        {"id":"way/23133486","kind":"road","points":[[-30,0],[-10,0],[10,0],[30,0]],"tags":{"lanes":"3"}},
+        {"id":"foot/signed","kind":"path","points":[[-10,7],[-10,0],[-10,-7]],"tags":{"footway":"crossing","crossing:markings":"yes"}},
+        {"id":"foot/unsigned","kind":"path","points":[[10,7],[10,0],[10,-7]],"tags":{"footway":"crossing"}},
+        {"id":"foot/private","kind":"path","points":[[30,7],[30,0],[30,-7]],"tags":{"footway":"crossing","access":"private","crossing:markings":"yes"}},
+        {"id":"foot/separate","kind":"path","points":[[20,3],[20,7]],"tags":{"footway":"crossing"}}
+    ]));
+    let street = build(&map).unwrap();
+    check_scene(&street);
+    let cuts = street.manifest["crossings"].as_array().unwrap();
+    assert_eq!(cuts.len(), 2);
+    assert_eq!(cuts[0]["painted"], true);
+    assert_eq!(cuts[1]["painted"], false);
+    let features = street.manifest["features"].as_array().unwrap();
+    assert_eq!(features[1]["primitives"][0]["material"], "enamel");
+    assert_eq!(features[2]["primitives"], json!([]));
+    assert_eq!(features[3]["status"], "omitted");
+    map.features[1]
+        .tags
+        .insert("crossing:markings".into(), "no".into());
+    let unpainted = build(&map).unwrap();
+    assert_eq!(unpainted.manifest["features"][1]["primitives"], json!([]));
+    assert_eq!(unpainted.manifest["crossings"][0]["painted"], false);
+}
+
+#[test]
+fn parking_is_estimated_safely_spaced_and_only_on_an_eligible_aisle() {
+    let mut map = district(json!([
+        {"id":"way/23133486","kind":"road","points":[[125,-24],[125,24]],"tags":{"highway":"tertiary"}},
+        {"id":"way/aisle","kind":"road","points":[[148,-20],[148,20]],"tags":{"highway":"service","service":"parking_aisle","surface":"asphalt"}},
+        {"id":"foot/walk","kind":"path","points":[[137,0],[159,0]],"tags":{"highway":"footway"}},
+        {"id":"tree/last","kind":"tree","points":[[153,10]]}
+    ]));
+    map.circle_center = Some([0., 0.]);
+    let street = build(&map).unwrap();
+    check_scene(&street);
+    let sites = street.manifest["parking_sites"].as_array().unwrap();
+    assert!(sites.len() >= 8);
+    for (i, slot) in sites.iter().enumerate() {
+        let [x, z]: [f32; 2] = serde_json::from_value(slot["at"].clone()).unwrap();
+        let [dx, dz]: [f32; 2] = serde_json::from_value(slot["forward"].clone()).unwrap();
+        assert_eq!(slot["source_id"], "way/aisle");
+        assert_eq!(slot["placement"], "estimated_parking");
+        assert!((dx.hypot(dz) - 1.).abs() < 1e-5);
+        assert!(dx * (148. - x) > 0.);
+        assert!(z.abs() > 3.6);
+        assert!((x - 153.).hypot(z - 10.) > 1.8);
+        for other in &sites[..i] {
+            let [u, w]: [f32; 2] = serde_json::from_value(other["at"].clone()).unwrap();
+            assert!((x - u).abs() > 4.62 || (z - w).abs() > 2.42);
+        }
+    }
+    map.features[1].tags.remove("surface");
+    assert_eq!(build(&map).unwrap().manifest["parking_sites"], json!([]));
+    map.features[1]
+        .tags
+        .insert("surface".into(), "asphalt".into());
+    map.features[1]
+        .tags
+        .insert("access".into(), "private".into());
+    assert_eq!(build(&map).unwrap().manifest["parking_sites"], json!([]));
+}
+
+#[test]
+fn an_amenity_hint_never_overrides_a_tagged_height_or_level_count() {
+    let mut map = district(json!([{
+        "id":"way/utility","kind":"building","points":[[0,0],[6,0],[6,5],[0,5]],
+        "tags":{"amenity":"toilets"}
+    }]));
+    let fitted = build(&map).unwrap();
+    check_scene(&fitted);
+    let info = &fitted.manifest["buildings"][0];
+    assert_eq!(info["height_basis"], "estimated_single_storey_amenity");
+    assert_eq!(info["facade"], "unverified");
+    assert!(info["public_label"].is_null());
+    map.features[0]
+        .tags
+        .insert("building:levels".into(), "2".into());
+    assert_eq!(
+        build(&map).unwrap().manifest["buildings"][0]["height_basis"],
+        "estimated_from_levels"
+    );
+    map.features[0].tags.insert("height".into(), "4.5".into());
+    let measured = build(&map).unwrap();
+    assert_eq!(measured.manifest["buildings"][0]["height_m"], 4.5);
+    assert_eq!(
+        measured.manifest["buildings"][0]["height_basis"],
+        "tagged_height"
+    );
+}
+
+#[test]
+fn wayfinding_is_bilingual_double_sided_and_clears_the_playable_strip() {
+    let mut map = district(json!([
+        {"id":"way/1465628557","kind":"path","points":[[194.65,-254.95],[200.28,-259.79]],"tags":{"highway":"footway"}},
+        {"id":"node/928610585","kind":"landmark","points":[[200.28,-259.79]],"tags":{"railway":"subway_entrance","level":"0"}}
+    ]));
+    let street = build(&map).unwrap();
+    check_scene(&street);
+    let fixture = &street.manifest["fixtures"][0];
+    assert_eq!(fixture["source_id"], "node/928610585");
+    assert_eq!(fixture["station_modelled"], false);
+    let text = fixture["label"].as_str().unwrap();
+    assert!(text.contains("राजीव चौक") && text.contains("GATE 1"));
+    let sign = street
+        .batches
+        .iter()
+        .find(|b| b.material == Material::Signage)
+        .unwrap();
+    assert!(sign.positions.iter().all(|p| p[1] > 2.32));
+    assert!(sign.normals.iter().any(|n| n[0] > 0.5) && sign.normals.iter().any(|n| n[0] < -0.5));
+    let [cx, cz]: [f32; 2] = serde_json::from_value(fixture["at"].clone()).unwrap();
+    for post in fixture["posts"].as_array().unwrap() {
+        let [x, z]: [f32; 2] = serde_json::from_value(post.clone()).unwrap();
+        assert!((x - cx).hypot(z - cz) > 1.025 + 0.32 + 0.11 * 2_f32.sqrt());
+    }
+    assert_eq!(street.manifest["obstacles"].as_array().unwrap().len(), 2);
+    map.features[1].tags.insert("level".into(), "-1".into());
+    let hidden = build(&map).unwrap();
+    assert_eq!(hidden.manifest["fixtures"], json!([]));
+    assert_eq!(hidden.manifest["obstacles"], json!([]));
+    assert!(
+        !hidden
+            .batches
+            .iter()
+            .any(|b| b.material == Material::Signage)
+    );
+}

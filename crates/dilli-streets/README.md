@@ -89,3 +89,35 @@ occupant or interior can be inferred from this reconstruction.
 
 The entire city, complete facades, real-life access and survey-grade routing
 are outside this excerpt. Test routes are for the game only.
+
+## Surface and accessibility pass
+
+The retained [surface tags](../../data/connaught-place/README.md) describe
+aisle and amenity types and the presence of crossing paint. They do **not**
+establish an exact marking or access layout.
+
+- The two edges of the Inner Circle road follow its measured polyline.
+  `crossings` records public footways that share a vertex with that road.
+  This excerpt has nine. All receive estimated kerb cuts and tactile blocks;
+  only the seven with `crossing:markings=yes` receive stripes. Treatment,
+  paint dimensions, paving joints, grates and actual conditions are unsurveyed.
+- The arcade uses fitted window shades, perforated screens and slab joints.
+  A lower utility silhouette is used for six unmeasured buildings tagged
+  `amenity=toilets`. Tagged heights and levels take precedence. Facades
+  remain `unverified`; the silhouettes are not station buildings.
+- One double-sided Hindi/English wayfinding fixture is estimated over the
+  Gate 1 exterior approach. Its source identity, posts and assumptions are
+  in `fixtures`; the two post bounds are also in `obstacles`. The station,
+  stairwell, and operator signage are not depicted. Keep `signage` separate
+  from road paint to preserve fine lettering during mesh compression.
+  The five fixed outlines are based on Noto Sans Bold and Noto Sans
+  Devanagari Bold. See [source and SIL OFL 1.1 notices](art/wayfinding/NOTICE.txt).
+  No installed font is required to render these shapes.
+- Four eligible asphalt parking aisles receive a fitted apron at Y = −0.003 m.
+  `parking_sites` gives **optional estimated** props, not a count of real
+  cars, actual parking spaces or availability. Each record has a centre
+  `at`, a unit `forward` vector pointing toward the aisle, the available
+  `width` and `length` in metres, and the aisle's `source_id`. No cars or
+  car colliders are baked into the GLB. Use only a host-selected subset
+  with matching collision. Keep the whole vehicle, including its mirrors,
+  inside the selected footprint. Regenerate placements when the map changes.

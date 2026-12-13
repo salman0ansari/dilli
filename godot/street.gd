@@ -6,6 +6,7 @@ extends Node3D
 const MissionWalk = preload("res://mission_walk.gd")
 const Shopfront = preload("res://shaders/shopfront.gdshader")
 const StreetTrees = preload("res://trees.gd")
+const ParkedCars = preload("res://parked.gd")
 
 var missions: Node3D
 var mapped_data: Dictionary = {}
@@ -18,6 +19,7 @@ var surfaces: Dictionary = {}
 var mapped_surfaces: Dictionary = {}
 var display_glass := ShaderMaterial.new()
 var estimated_landscaping := false
+var illustrative_parking := false
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -38,6 +40,7 @@ func _ready() -> void:
 				if data_value.get("anchors") is Dictionary:
 					scene_name = "CONNAUGHT PLACE / PUBLIC EXTERIOR"
 				bind_trees(data_value)
+				bind_parked_cars(data_value)
 				var start := Vector3(float(data_value.camera[0]), 0.035, float(data_value.camera[2]))
 				start_walker(start)
 				var seek := Vector3(float(data_value.target[0]), float(data_value.target[1]), float(data_value.target[2]))
@@ -78,6 +81,8 @@ func show_credit() -> CanvasLayer:
 		label.text += " / © OpenStreetMap contributors"
 		if estimated_landscaping:
 			label.text += " / illustrative planting"
+		if illustrative_parking:
+			label.text += " / illustrative parked cars"
 	hud.add_child(label)
 	add_child(hud)
 	return hud
@@ -368,6 +373,29 @@ func bind_trees(data: Dictionary) -> void:
 		trunk.add_child(collider)
 		add_child(trunk)
 	print("DILLI_RENDER_TREES ", grove.get_meta("mapped_count", 0), " mapped, ", grove.get_meta("estimated_count", 0), " estimated")
+
+# Startup-only: the launch flag is fixed before the player spawns. Visual
+# silhouettes and their colliders therefore cannot appear around a live player.
+func bind_parked_cars(data: Dictionary) -> void:
+	if not OS.get_cmdline_user_args().has("--illustrative-parking"):
+		return
+	var layer := ParkedCars.add_to(self, data, true)
+	var boxes: Array = layer.get_meta("parking_boxes", [])
+	for box: Dictionary in boxes:
+		var at: Vector2 = box.at
+		var forward: Vector2 = box.forward
+		var body := StaticBody3D.new()
+		var collider := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(2.0 * float(box.half_width), 1.8, 2.0 * float(box.half_length))
+		collider.shape = shape
+		body.position = Vector3(at.x, 0.9, at.y)
+		body.rotation.y = atan2(forward.x, forward.y)
+		body.add_child(collider)
+		layer.add_child(body)
+	illustrative_parking = not boxes.is_empty()
+	print("DILLI_ILLUSTRATIVE_PARKING ", boxes.size())
+
 
 func start_walker(at: Vector3) -> void:
 	walker = CharacterBody3D.new()

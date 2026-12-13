@@ -3,6 +3,14 @@
 # or relying on generated assets and untracked files in the working checkout.
 set -euo pipefail
 
+godot_args=()
+if (( $# == 1 )) && [[ "$1" == "--illustrative-parking" ]]; then
+    godot_args=(-- "$1")
+elif (( $# != 0 )); then
+    printf 'Usage: %s [--illustrative-parking]\n' "$0" >&2
+    exit 2
+fi
+
 repo="$(git rev-parse --show-toplevel)"
 commit="$(git -C "$repo" rev-parse --verify 'HEAD^{commit}')"
 godot_bin="${GODOT_BIN:-godot}"
@@ -45,5 +53,5 @@ if ! timeout 180 "$godot_bin" --headless --path godot --audio-driver Dummy --edi
     exit 1
 fi
 timeout 180 "$godot_bin" --headless --path godot --audio-driver Dummy --fixed-fps 240 \
-    --script res://tests/mission_route.gd 2>&1 | tee "$scratch/route.log"
+    --script res://tests/mission_route.gd "${godot_args[@]}" 2>&1 | tee "$scratch/route.log"
 grep -qx 'DILLI_TEST_MAPPED_MISSION_ROUTE_OK' "$scratch/route.log"

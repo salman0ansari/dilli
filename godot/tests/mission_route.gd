@@ -86,6 +86,21 @@ func _run() -> void:
 	if not _require(street.missions != null and street.missions.availability == "all" and not street.missions.state.is_empty(), "Prepare the complete mapped build and local mission bridge"):
 		quit(1)
 		return
+	for record in street.mapped_data.get("fixtures", []):
+		if record is Dictionary and record.get("kind") == "wayfinding" and record.get("source_id") == "node/928610585":
+			_require(street.missions.metro_has_sign, "Fitted wayfinding must replace the close-range floating gate sign")
+	var parking := street.get_node_or_null("IllustrativeParking")
+	if OS.get_cmdline_user_args().has("--illustrative-parking"):
+		if not _require(parking != null and parking.get_meta("estimated_count", 0) > 0, "Expected opt-in parking"):
+			quit(1)
+			return
+		var bodies := 0
+		for item in parking.get_children():
+			if item is StaticBody3D:
+				bodies += 1
+		_require(bodies == parking.get_meta("estimated_count", 0), "Every illustrative car must own one collision body")
+	else:
+		_require(parking == null, "Parking must be off by default")
 	_interact() # Too far from the arcade; does not begin a mission.
 	_require(street.missions.state.active == null, "Remote interaction accepted")
 	_require(await _follow(routes.arrival), "Cannot reach B Block arcade")
