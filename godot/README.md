@@ -103,6 +103,11 @@ The rose-edged paving curves past a bollard towards the colonnade.
 Continue around the [E Block corner](../docs/e-block.md) to the first
 deep setback. Look for the pair of stone roundels on the outdoor turn.
 
+For a different free walk in this source build, head **west** around the
+park, then south to [F Block on Radial Road 7](../docs/f-block.md).
+The two flower beds and four timber benches are fitted game scenery.
+The short E Block pavement opposite does not join the northern walk here.
+
 Tree positions default to mapped OpenStreetMap points; meshes, species and
 dimensions are illustrative. To enable separately labeled inferred landscaping,
 append `-- --estimated-landscaping` to the Godot launch command. It does not
