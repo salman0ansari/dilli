@@ -94,7 +94,12 @@ the fitted Rajiv Chowk Gate 1 **exterior approach**. Once unlocked, either
 place can be revisited without starting another mission. The game writes a
 separate progression record under Godot's local user data directory. These are
 fictional missions in a public-exterior reconstruction, not real access rules.
-There are no station stairs, platforms or private interiors.
+There are no station descents, platforms or private interiors.
+
+For a walk before either errand, follow the park's outer pavement east
+to [D Block and the Gate 3 exterior](../docs/d-block.md). The four raised
+steps and blue number box are scenery, not another usable Metro gate.
+The rose-edged paving curves past a bollard towards the colonnade.
 
 Tree positions default to mapped OpenStreetMap points; meshes, species and
 dimensions are illustrative. To enable separately labeled inferred landscaping,
