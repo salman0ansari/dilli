@@ -338,6 +338,17 @@ func remap_surfaces(node: Node) -> void:
 			var id: String = existing.resource_name.to_lower()
 			if id == "signage":
 				continue
+			# Only the mapped flag uses fabric. Keep the two-sided glTF
+			# material if the optional thin-cloth shader is not installed.
+			if id == "fabric":
+				const ClothPath := "res://shaders/flag_cloth.gdshader"
+				if ResourceLoader.exists(ClothPath):
+					var cloth_shader := load(ClothPath) as Shader
+					if cloth_shader != null:
+						var cloth := ShaderMaterial.new()
+						cloth.shader = cloth_shader
+						node.set_surface_override_material(i, cloth)
+						continue
 			if id == "display_glass":
 				node.set_surface_override_material(i, display_glass)
 				continue

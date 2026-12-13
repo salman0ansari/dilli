@@ -5,9 +5,9 @@ const ASSET := "res://assets/generated/terrace-walker.glb"
 const BYTES := 4390176
 const SHA := "894a8ad831f51d4a13090c573c34d541758b49c21abee2b6b68ca51f57422a78"
 const TRACK := "res://terrace.json"
-const TRACK_SHA := "150a0fef07be39cf518e5613ba6b643906bc38dc3817c8e1280be4f3b81e01ba"
-const MAP_SHA := "cc2c992669fa41a6a8253fec76f84ed4dd664d61bdcb64b7c8755138602cfd3a"
-const MESH_SHA := "90bc22d7622cc30241dd356b625bdc54856ec48ad4e2966841cf35169c609583"
+const TRACK_SHA := "a6da40b26aae107a90ab33c8bec607370b2b0cf0e8fc30ca00e5ae5227362e13"
+const MAP_SHA := "1b5384f0093fa62383558e79392d14946d119019e48ee2e1cb79a48d5a3eb9ef"
+const MESH_SHA := "e521d317cdde8deb4e87b68711172bc93e4009e9f6bf5f465a1e41afccdcd45d"
 const PERIOD := 1.08
 const STRIDE := 1.28
 

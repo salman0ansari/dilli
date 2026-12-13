@@ -58,3 +58,37 @@ Removing only the four new keys leaves each previous dataset structurally
 unchanged, including all feature IDs, points, holes, attribution and source
 times. Run `python3 -B scripts/verify_osm_snapshots.py` to check the
 committed derivatives without downloading the raw responses.
+
+## Central Park flagpole: one point, not a new district snapshot
+
+[flagpole.json](flagpole.json) is a separate ODbL supplement, **© OpenStreetMap
+contributors**. [Node 3686760511, version 8](https://api.openstreetmap.org/api/0.6/node/3686760511/8.json)
+(2024-01-02T12:45:34Z) maps an Indian national flagpole at 28.6320822° N,
+77.2194015° E. The `project(77.2194015, 28.6320822)` function in
+`scripts/project_osm_excerpt.py` gives [263.66, −75.86] game metres in the
+projection above. Only the point, identifying public tags and references
+are needed. The two earlier snapshots and their digests are unchanged.
+
+The offline exporter adds this point only for the reviewed map projection and
+Central Park outline. A different outline, explicit replacement node or path
+crossing the base requires a new fit. Its own feature record distinguishes:
+
+- **Mapped:** the node and nominal 63 m map tag. The Ministry of Home Affairs
+  [reports a 207 ft pole](https://www.pib.gov.in/newsite/PrintRelease.aspx?relid=111932).
+  The model uses that conversion (63.0936 m above the game ground plane), not
+  a claim to have measured the site.
+- **Historical design:** [Flag Foundation of India](https://d2lptvt2jijg6f.cloudfront.net/flagfoundation/custom/1602841928_independence_day.pdf#page=1)
+  records the 2014 flag size, [reported in feet](https://www.livemint.com/Politics/rAQJdLkBgZQsn7UAzkYYUK/Largest-national-flag-to-be-hoisted-in-New-Delhi-on-Friday.html)
+  as 90 × 60. The unrolled 3:2 cloth follows [Flag Code of India, Part I](https://www.mha.gov.in/sites/default/files/flagcode2002_20072023_0.pdf#page=4):
+  equal India saffron, white and India green bands from top to bottom, with a
+  centred navy Ashoka Chakra and 24 equally spaced spokes on both sides.
+- **Illustrative:** the cloth pose, wind direction, display colours, pole taper,
+  supports and 1.64 m square plinth. No image or typography is copied. This is
+  static scenery, not a statement about today's flag, weather, park access or
+  any new mission requirement.
+
+![Native Forward+ view of Dilli’s Central Park flag](../../docs/screenshots/connaught-place-central-park-flag.webp)
+
+The flag cloth has a local thin-fabric shading treatment. If unavailable,
+the underlying two-sided mesh still renders. Neither the new landmark nor
+the material changes the progression required to enter the park.

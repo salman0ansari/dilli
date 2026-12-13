@@ -25,7 +25,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!(
         "{}: {} mapped inputs, {} material batches, {} triangles",
         map.name,
-        map.features.len(),
+        street.manifest["features"].as_array().map_or(0, Vec::len),
         street.batches.len(),
         faces
     );

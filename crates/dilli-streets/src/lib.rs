@@ -10,6 +10,7 @@ mod architecture;
 mod curb;
 mod evidence;
 pub mod export;
+mod flag;
 mod geo;
 mod mesh;
 mod park;
@@ -44,10 +45,11 @@ pub enum Material {
     Enamel,
     Signage,
     Grass,
+    PaintedMetal,
 }
 
 impl Material {
-    const ALL: [Self; 18] = [
+    const ALL: [Self; 19] = [
         Self::Asphalt,
         Self::Brick,
         Self::Plaster,
@@ -66,6 +68,7 @@ impl Material {
         Self::Enamel,
         Self::Signage,
         Self::Grass,
+        Self::PaintedMetal,
     ];
 
     pub const fn name(self) -> &'static str {
@@ -88,6 +91,7 @@ impl Material {
             Self::Enamel => "enamel",
             Self::Signage => "signage",
             Self::Grass => "grass",
+            Self::PaintedMetal => "painted_metal",
         }
     }
 
@@ -95,6 +99,7 @@ impl Material {
     pub const fn pbr(self) -> (f32, f32) {
         match self {
             Self::Steel => (0.72, 0.40),
+            Self::PaintedMetal => (0.21, 0.45),
             Self::Aluminium => (0.84, 0.26),
             Self::Shutter => (0.28, 0.57),
             Self::Glass | Self::DisplayGlass => (0.32, 0.14),
@@ -280,9 +285,14 @@ impl Scene {
         }
     }
 
-    fn record(&mut self, f: &Feature, fallback_source: &str) -> Result<Value, String> {
+    fn record(
+        &mut self,
+        f: &Feature,
+        fallback_source: &str,
+        draw: fn(&mut Self, &Feature) -> Result<Value, String>,
+    ) -> Result<Value, String> {
         let first: Vec<_> = self.b.batches.iter().map(|m| m.indices.len()).collect();
-        let mut record = self.render(f)?;
+        let mut record = draw(self, f)?;
         let ranges:Vec<_>=self.b.batches.iter().zip(first).filter_map(|(b,offset)|{
             let count=b.indices.len()-offset;
             (count>0).then(||json!({"material":b.material.name(),"first_index":offset,"index_count":count}))
@@ -415,9 +425,12 @@ pub fn build(map: &DistrictMap) -> Result<Street, String> {
     for f in &map.features {
         features.push(
             scene
-                .record(f, &map.source)
+                .record(f, &map.source, Scene::render)
                 .map_err(|e| format!("{}: {e}", f.id))?,
         );
+    }
+    if let Some(point) = flag::supplement(map)? {
+        features.push(scene.record(&point, &map.source, flag::draw)?);
     }
     let (camera, target) = scene.camera.unwrap_or((
         [center[0], 1.65, center[1]],

@@ -484,3 +484,81 @@ fn wayfinding_is_bilingual_double_sided_and_clears_the_playable_strip() {
             .any(|b| b.material == Material::Signage)
     );
 }
+
+#[test]
+fn a_mapped_park_flag_is_separate_from_the_story_and_not_guessed_on_other_maps() {
+    let mut map: DistrictMap = serde_json::from_str(include_str!(
+        "../../../data/connaught-place/ring-excerpt.json"
+    ))
+    .unwrap();
+    map.features
+        .retain(|f| f.id == "way/164675825" || f.id == "way/80499787");
+    let mounted = build(&map).unwrap();
+    check_scene(&mounted);
+    let node = mounted.manifest["features"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap();
+    assert_eq!(node["id"], "node/3686760511");
+    assert_eq!(node["placement"], "mapped_point");
+    assert_eq!(node["fitting"]["pose"], "illustrative_static_drape");
+    let at: [f32; 2] = serde_json::from_value(node["at"].clone()).unwrap();
+    assert_eq!(at, [263.66, -75.86]);
+    let mast = mounted
+        .batches
+        .iter()
+        .find(|b| b.material == Material::PaintedMetal)
+        .unwrap();
+    let actual = mast.positions.iter().map(|p| p[1]).fold(0., f32::max);
+    assert!((actual - 63.0936).abs() < 0.0001);
+
+    // Same polygon but different projection: no locally fitted object.
+    map.origin[1] += 0.01;
+    let plain = build(&map).unwrap();
+    assert!(plain.batches.iter().all(|b| b.material != Material::Fabric));
+    for key in [
+        "anchors",
+        "approaches",
+        "barriers",
+        "parks",
+        "trees",
+        "camera",
+        "target",
+    ] {
+        assert_eq!(plain.manifest[key], mounted.manifest[key]);
+    }
+    assert_eq!(
+        plain.manifest["obstacles"].as_array().unwrap().len() + 1,
+        mounted.manifest["obstacles"].as_array().unwrap().len()
+    );
+
+    map.origin = [77.2167, 28.6314];
+    let mut moved_path = map.clone();
+    moved_path
+        .features
+        .iter_mut()
+        .find(|f| f.id == "way/80499787")
+        .unwrap()
+        .points = vec![[263., -75.86], [265., -75.86]];
+    assert_eq!(build(&moved_path).unwrap().manifest["landmarks"], json!([]));
+    let mut edited = map.clone();
+    edited
+        .features
+        .iter_mut()
+        .find(|f| f.id == "way/164675825")
+        .unwrap()
+        .points[1][0] += 0.05;
+    assert_eq!(build(&edited).unwrap().manifest["landmarks"], json!([]));
+    let mut own: dilli_streets::Feature =
+        serde_json::from_str(include_str!("../../../data/connaught-place/flagpole.json")).unwrap();
+    own.points[0] = [245., -110.];
+    map.features.push(own);
+    let explicit = build(&map).unwrap();
+    assert_eq!(explicit.manifest["landmarks"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        explicit.manifest["landmarks"][0]["at"],
+        json!([245., -110.])
+    );
+    assert_eq!(explicit.manifest["landmarks"][0]["geometry"], "anchor_only");
+}

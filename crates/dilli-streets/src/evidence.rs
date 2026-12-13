@@ -12,7 +12,7 @@ pub(super) const SOURCES: [&str; 2] = [
 /// A compact change detector, not a signature for data authentication.
 /// Hash cleaned exterior vertices in order, rounded to source centimetres.
 /// Updated/simplified/reversed rings must be rechecked before dressing.
-fn shape_id(outer: &[Point]) -> u64 {
+pub(super) fn shape_id(outer: &[Point]) -> u64 {
     outer.iter().flatten().fold(0xcbf2_9ce4_8422_2325, |h, v| {
         let scaled = (v * 100.).round() as i32;
         (h ^ u64::from(scaled as u32)).wrapping_mul(0x100_0000_01b3)

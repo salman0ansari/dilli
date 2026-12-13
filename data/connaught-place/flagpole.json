@@ -1,0 +1,25 @@
+{
+  "id": "node/3686760511",
+  "kind": "landmark",
+  "points": [
+    [
+      263.66,
+      -75.86
+    ]
+  ],
+  "tags": {
+    "man_made": "flagpole",
+    "flag:type": "national",
+    "flag:name": "India",
+    "height": "63",
+    "level": "0"
+  },
+  "source": "OpenStreetMap node/3686760511 v8, 2024-01-02T12:45:34Z; © OpenStreetMap contributors, ODbL 1.0",
+  "references": [
+    "https://api.openstreetmap.org/api/0.6/node/3686760511/8.json",
+    "https://www.pib.gov.in/newsite/PrintRelease.aspx?relid=111932",
+    "https://d2lptvt2jijg6f.cloudfront.net/flagfoundation/custom/1602841928_independence_day.pdf#page=1",
+    "https://www.livemint.com/Politics/rAQJdLkBgZQsn7UAzkYYUK/Largest-national-flag-to-be-hoisted-in-New-Delhi-on-Friday.html",
+    "https://www.mha.gov.in/sites/default/files/flagcode2002_20072023_0.pdf#page=4"
+  ]
+}
