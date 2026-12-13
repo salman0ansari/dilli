@@ -86,7 +86,11 @@ in-game position and facing. Numbers match the key, which names each public
 area and says whether it’s open or locked. The flag appears on the map after
 Central Park opens. Release M or switch windows to dismiss the map. Walking and
 looking around still work while it’s open, even when the map fills a small
-window. It doesn’t start a mission, plot routes, or write a save.
+window. It never starts a mission, calculates a route, or writes a save.
+
+On the reviewed maps, [two free walks](../docs/pocket-walks.md) start at
+B Block. Follow the teal line east to D Block and E north, or the plum
+line west around the park to F plaza. The gap between E and F is deliberate.
 
 The B Block arcade is open right away. Solve Noor's sketchbook errand to
 open the Central Park recreation, then complete the prints delivery to unlock

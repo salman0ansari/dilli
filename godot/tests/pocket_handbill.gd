@@ -31,6 +31,8 @@ func _check_sheet() -> void:
 		_require(m._bill_at == street.missions.stops[stop] and m._bill_badge.is_finite(), "Wrong handbill stop")
 		_require(m._bill_badge.distance_to(m._project(m._pos)) >= 22.99, "Envelope covers player")
 		_require(m._labels[0].end.x < m._you_center().x - 12.0, "Title covers heading")
+		for mark in m._walk_tags:
+			_require(m._bill_badge.distance_to(mark) >= 20, "Letter covers envelope")
 		for mark in m._badges:
 			_require(m._bill_badge.distance_to(mark) >= 20.99, "Envelope covers landmark")
 	if not seen.has(stage):

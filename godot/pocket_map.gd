@@ -2,6 +2,9 @@ extends Control
 ## Hold-to-read local diagram. Only the existing game scene supplies data.
 ## Geometry is prepared once, and the marker layer sleeps when closed.
 const Handbill = preload("res://handbill.gd")
+const Walks := preload("res://pocket_walks.gd")
+const EAST_INK := Color("006a59")
+const WEST_INK := Color("854274")
 const OUTSIDE := Color("becbc9")
 const PAPER := Color("fff9e7")
 const INK := Color("182e36")
@@ -19,6 +22,8 @@ var _body: CharacterBody3D
 var _jobs: Node3D
 var _hud: Label
 var _bounds: Rect2
+var _walks := false
+var _walk_tags := PackedVector2Array()
 var _blocks: Array[PackedVector2Array] = []
 # Optional southern extension, reviewed in game coordinates on first M.
 # The bare geometry preview has no mission zone and earns no unlock.
@@ -70,6 +75,7 @@ func _outline(raw: Variant) -> PackedVector2Array:
 func attach(data: Dictionary, body: CharacterBody3D, jobs: Node3D) -> void:
 	name = "PocketMap"
 	_body = body
+	_walks = Walks.fits(data, body.get_parent())
 	_jobs = jobs
 	var b: Array = data.bounds
 	_bounds = Rect2(b[0], b[1], b[2] - b[0], b[3] - b[1])
@@ -233,12 +239,15 @@ func _layout() -> void:
 	if full:
 		margin = 0.0
 	var w := size.x if full else minf(size.x - 2.0 * margin, 536.0)
-	var h := size.y if full else minf(326.0, size.y - top - margin)
+	var h := size.y if full else minf(354.0 if _walks else 326.0, size.y - top - margin)
 	_card = Rect2(size.x - margin - w, size.y - margin - h, w, h)
-	_tight = w < 460.0 or h < (307.0 if _has_terrace else 286.0)
+	_tight = w < 460.0 or h < (307.0 if _has_terrace else 286.0) + (28.0 if _walks else 0.0)
 	var gap := 10.0 if _tight else 16.0
 	var title := 34.0 if _tight else 44.0
 	var foot := 26.0 if _tight else 33.0
+	if _walks:
+		title = 50.0 if _tight else 72.0
+		foot = 23.0 if _tight else 33.0
 	var area := Rect2(_card.position + Vector2(gap, title), Vector2(w - gap * 2.0, h - title - foot))
 	var key_width := 132.0 if _tight else 190.0
 	if _tight and _has_terrace:
@@ -280,7 +289,19 @@ func _draw_plan() -> void:
 	_paper.draw_set_transform(Vector2.ZERO)
 	if _has_terrace:
 		_draw_limits(area)
+	if _walks:
+		# A single stem and two separate arms. Draw below every live pin.
+		_trace(Walks.COMMON, INK)
+		_trace([Walks.COMMON[-1]] + Walks.EAST, EAST_INK)
+		_trace([Walks.COMMON[-1]] + Walks.WEST, WEST_INK)
 	_paper.draw_rect(area.grow(-0.5), Color("8d978d"), false, 1.0)
+
+func _trace(points: Array, ink: Color) -> void:
+	var line := PackedVector2Array()
+	for p: Vector2 in points:
+		line.append(_project(p))
+	_paper.draw_polyline(line, PAPER, 3.7 if _tight else 5.3, true)
+	_paper.draw_polyline(line, ink, 1.9 if _tight else 2.8, true)
 
 func _draw_limits(area: Rect2) -> void:
 	# Cover underlying lawns and buildings outside the actual game outline.
@@ -342,7 +363,7 @@ func _envelope(on: Control, centre: Vector2) -> void:
 	on.draw_polyline(flap, INK, 1.5, true)
 
 func _you_center() -> Vector2:
-	if _has_terrace:
+	if _has_terrace or _walks:
 		return Vector2(_card.end.x - (107.0 if _tight else 132.0), _card.position.y + (18.0 if _tight else 25.0))
 	return _key.position + Vector2(10.0, 10.0)
 
@@ -368,7 +389,7 @@ func _draw() -> void:
 	var dy := minf(52.0, (_key.size.y - 22.0) / float(_rows.size()))
 	var row_y := _key.position.y + 13.0
 	var you := Vector2(key_x + 26, row_y + 1)
-	if _has_terrace:
+	if _has_terrace or _walks:
 		you = _you_center() + Vector2(15.0, 5.0)
 		# Keep a full two lines per status. In the smallest layout only
 		# the last landmark's redundant park subtitle is omitted.
@@ -392,6 +413,28 @@ func _draw() -> void:
 	var bottom := _card.end.y - (8.0 if _tight else 11.0)
 	_text(Vector2(x, bottom), "© OpenStreetMap contributors", 12 if _tight else 13, MUTED)
 	_text(Vector2(end, bottom), "Release M", 12 if _tight else 13, INK, true)
+	if _walks:
+		_walk_key(x, end, y + (43.0 if _tight else 59.0))
+
+func _walk_key(x: float, end: float, y: float) -> void:
+	var px := 12 if _tight else 15
+	var east := "D · E north" if _tight else "D Block · E north"
+	var west := "F plaza via west"
+	var start := "Free from B"
+	var chip := 12.0 if _tight else 19.0
+	var font := get_theme_default_font()
+	var widths := PackedFloat32Array()
+	for text in [start, east, west]:
+		widths.append(ceilf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x))
+	var gap := (end - x - widths[0] - widths[1] - widths[2] - 2.0 * (chip + 5.0)) * 0.5
+	_text(Vector2(x, y), start, px, INK)
+	x += widths[0] + gap
+	for i in 2:
+		var ink := EAST_INK if i == 0 else WEST_INK
+		var left := Vector2(x, y - (4.0 if _tight else 5.0))
+		draw_line(left, left + Vector2.RIGHT * chip, ink, 3.0, true)
+		_text(Vector2(x + chip + 5.0, y), east if i == 0 else west, px, ink)
+		x += widths[i+1] + chip + 5.0 + gap
 
 func _short_flag() -> bool:
 	return _tight and _rows.size() == 5 and _key.size.y < 190.0
@@ -460,5 +503,42 @@ func _draw_pins() -> void:
 		_pins.draw_line(target, badge, INK, 1.5, true)
 		_pins.draw_circle(target, 2.3, INK, true, -1.0, true)
 		_badge(_pins, badge, i, radius)
+	if _walks:
+		_walk_tags.clear()
+		_block_tag("D", Walks.D, EAST_INK, player)
+		_block_tag("E", Walks.EAST[-1], EAST_INK, player)
+		_block_tag("F", Walks.WEST[-1], WEST_INK, player)
 	_arrow(_pins, player, _heading)
 	_arrow(_pins, _you_center() - _pins.position, _heading)
+
+func _block_tag(letter: String, place: Vector2, ink: Color, player: Vector2) -> void:
+	# The eastern margin holds letters, not extra destinations. A short
+	# leader points back to the pavement; numbered pins and player win.
+	var target := _project(place)
+	var half := 7.0 if _tight else 9.0
+	var frame := Rect2(Vector2.ZERO, _pins.size).grow(-half - 2.0)
+	for offset: Vector2 in [Vector2(1, 0), Vector2(1.7, 0), Vector2(1, -1.7), Vector2(1, 1.7), Vector2(-1.7, 0)]:
+		var at := (target + offset * (half + 6.0)).round()
+		var mark := Rect2(at - Vector2.ONE * half, Vector2.ONE * 2.0 * half)
+		if not frame.has_point(at) or mark.grow(13.0).has_point(player):
+			continue
+		if mark.grow(13.0).has_point(_bill_badge):
+			continue
+		var clear := true
+		for other in _badges + _walk_tags:
+			if mark.grow(half + 4.0).has_point(other):
+				clear = false
+				break
+		if not clear:
+			continue
+		_walk_tags.append(at)
+		_pins.draw_line(target, at, ink, 1.4, true)
+		_pins.draw_circle(target, 2.4 if _tight else 3.2, ink, true, -1.0, true)
+		_pins.draw_rect(mark.grow(1.0), PAPER)
+		_pins.draw_rect(mark, ink)
+		var font := get_theme_default_font()
+		var px := 12 if _tight else 14
+		var width := font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var base := at + Vector2(-0.5 * width, 0.5 * (font.get_ascent(px) - font.get_descent(px)))
+		_pins.draw_string(font, base.round(), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, px, PAPER)
+		break

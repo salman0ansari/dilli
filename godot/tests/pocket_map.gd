@@ -76,7 +76,7 @@ func _hud_clear() -> void:
 func _layout() -> void:
 	_hud_clear()
 	var m: Control = street.pocket_map
-	_require(m._labels.size() == 5 + m._rows.size() * 2 - int(m._short_flag()), "Missing labels")
+	_require(m._labels.size() == 5 + m._rows.size() * 2 - int(m._short_flag()) + (3 if m._walks else 0), "Missing labels")
 	var box: Rect2 = m._card
 	_require(Rect2(Vector2.ZERO, m.size).encloses(box), "Card clipped")
 	for i in m._labels.size():
@@ -85,11 +85,12 @@ func _layout() -> void:
 		_require(not m._paper.get_rect().intersects(r), "Label overlaps geometry %d at %s" % [i, m.size])
 		for j in i:
 			_require(not m._labels[j].intersects(r), "Label overlap %d/%d at %s: %s %s" % [i, j, m.size, r, m._labels[j]])
+	if m._has_terrace or m._walks:
+		_require(m._labels[0].end.x < m._you_center().x - 12.0, "Map title overlaps heading")
 	if m._bill_at.is_finite():
 		var icon: Vector2 = m._bill_badge
 		_require(Rect2(Vector2.ZERO, m._paper.size).grow(-10.0).has_point(icon), "Handbill clipped")
 		_require(icon.distance_to(m._project(m._pos)) >= 22.99, "Handbill hides the player")
-		_require(m._labels[0].end.x < m._you_center().x - 12.0, "Handbill title overlaps heading")
 		for badge in m._badges:
 			_require(icon.distance_to(badge) >= 20.99, "Handbill covers a number")
 	var b: Rect2 = m._bounds
@@ -110,6 +111,16 @@ func _layout() -> void:
 		_require(badge.distance_to(m._project(m._pos)) >= 19.99, "Number covers player")
 		for j in i:
 			_require(badge.distance_to(m._badges[j]) >= 19.99, "Numbers overlap")
+	if m._walks:
+		_require(m._walk_tags.size() == 3, "Missing a free walk name")
+		for at: Vector2 in m._walk_tags:
+			_require(Rect2(Vector2.ZERO, m._paper.size).grow(-8).has_point(at), "Clipped block name")
+			_require(at.distance_to(m._bill_badge) >= 20, "Name hides handbill")
+			_require(at.distance_to(m._project(m._pos)) >= 20, "Name hides player")
+			for dot in m._badges:
+				_require(at.distance_to(dot) >= 19.99, "Name hides access")
+	else:
+		_require(m._walk_tags.is_empty(), "Unverified map has labels")
 	print("POCKET_LAYOUT ", m.size, " card=", box, " drawing=", m._paper.get_rect(), " labels=", m._labels.size())
 
 func _load_street() -> void:
