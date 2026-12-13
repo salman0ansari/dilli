@@ -1,4 +1,4 @@
-# Optional glazing, sky and edge quality
+# Optional glazing, sky, haze and edge quality
 
 The default glass, sky, display settings and geometry are unchanged. In the native
 Godot Forward+ build, pass optional arguments after `--`:
@@ -18,6 +18,9 @@ godot --path godot --rendering-method forward_plus -- --illustrative-sky --msaa4
   static authored afternoon, not a weather observation or a simulation clock.
   It uses a local sky radiance bake with the existing sun direction, fog and
   exposure. It does not fetch images or run a live weather service.
+- **`--clear-day`** keeps nearby shopfronts clear while the far side of the
+  ring still fades into haze. The default is the original hazier afternoon.
+  This is an art direction choice, not live weather. It works with either sky.
 - **`--msaa4`** requests four samples for 3D edges. This replaces any active TAA
   and screen-space edge filter; it is not a combined sharpening preset.
   The Vulkan backend may use a lower sample count if the requested
@@ -27,6 +30,29 @@ The flags can be used independently or combined with the optional illustrative
 parking and planting flags. They do not change collision, mission availability,
 or player saves. Mesh layout is a separate option:
 [spatial export and lossless import](spatial-export.md).
+
+## Same walk, different visibility
+
+Start at B Block and look down the curve of the arcade. Compare the lanterns
+under the roof on the right with the distant windows beyond the bend.
+
+```sh
+godot --path godot --rendering-method forward_plus -- --clear-day
+```
+
+In a Linux preview built from this source, use `./Play --clear-day`.
+Omit the switch to return to the usual light.
+
+| Default | `--clear-day` |
+| --- | --- |
+| ![B Block from the starting position, with the original haze](screenshots/connaught-place-haze.webp) | ![Same position, with clearer lamps, shopfronts and columns](screenshots/connaught-place-clear-day.webp) |
+
+Both are the normal starting view in Godot 4.7.2 Forward+ at 1280×800 on
+software Vulkan, without other options. Only the fog changes. The first
+6 metres are clear, then the [depth fog](https://docs.godotengine.org/en/stable/classes/class_environment.html#class-environment-property-fog-depth-begin)
+builds gradually. Its 375 m endpoint lies beyond the camera's 230 m far
+plane so the view straight ahead never turns into a wall of solid fog.
+The sun, sky, exposure, shadows and camera range stay the same.
 
 ## How the glazing works
 
