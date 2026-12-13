@@ -1,0 +1,78 @@
+DILLI  /  CONNAUGHT PLACE + PALIKA
+Linux x86_64   •   Experimental playable preview
+
+START
+Extract the whole folder to a Linux filesystem. In Dilli-Connaught run:
+
+    ./Play
+
+No editor, Rust installation, account or internet connection needed.
+Use a Linux x86_64 desktop with glibc 2.34+ and Vulkan drivers for Godot
+Forward+. The first start may take a while to compile shaders.
+
+W A S D    Walk               Shift          Run
+Arrows     Look around        Mouse click    Capture mouse to look
+Hold M     Pocket map         E              Take a job / hand in
+Esc        Free the mouse, or quit when the mouse is free
+
+A WALK WITHOUT JOBS
+You can explore the B Block arcade immediately. Look for the little
+Inner Circle signs under the colonnades. Hold M to see where you are.
+The garden extension is a free-roam preview, not a completed mission.
+Central Park and the Rajiv Chowk Gate 1 approach are earned separately.
+
+TO OPEN MORE OF THE MAP
+1  At the arcade, press E to help Noor find a sketchbook. Collect it
+   and return it at the arcade to open Central Park.
+2  Take the prints from the arcade to the park. Bring the receipt back
+   to unlock the Rajiv Chowk Gate 1 exterior. Both places stay open.
+
+OPTIONAL THIRD JOB, GARDEN PLANTING AND SOUND
+Launch with any combination of these switches, for example:
+
+    ./Play --palika-errand --estimated-landscaping --footsteps
+
+--palika-errand  Locks only the garden extension for a third errand.
+                 After the two deliveries, hold M. Follow the yellow
+                 envelope to the south path. Press E at "Take handbill",
+                 then at "Drop off handbill" by the garden steps.
+                 Return to the terrace any time after that.
+--estimated-landscaping  Adds illustrative trees and the two low
+                         bottlebrush borders along the Central Park path.
+--footsteps      Synthesized footsteps while you walk or run.
+--msaa4          Smoother edges, at a higher graphics cost.
+--illustrative-parking  Adds parked cars with collision.
+--illustrative-glazing  Adds invented window details.
+--illustrative-sky      Changes the sky.
+
+SAVES
+Each visit starts at B Block. Your jobs and unlocks persist in this
+preview's own profile, separate from the source game and older previews:
+    $XDG_DATA_HOME/godot/app_userdata/Dilli Connaught Preview/
+The usual base is ~/.local/share. Your two original jobs are saved in
+dilli-progression-v1.txt. Taking the third job adds a .palika-v1 sibling,
+ignored without --palika-errand. Keep both files together. No saves are
+bundled.
+
+CHECKS
+Run sha256sum -c SHA256SUMS in Dilli-Connaught to verify the contents.
+./Play --check loads the map without a window. This doesn't test the GPU.
+
+ABOUT
+A small reconstruction of public exteriors, not a complete city or a
+guide to real access. Mapped footprints and paths are combined with
+fitted facades, illustrative signs, planting and fictional access rules.
+No station or shop interiors, market entrance or pedestrian model.
+
+Map data © OpenStreetMap contributors, ODbL 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+map-data includes the ring excerpt, flagpole, Palika steps supplement
+and derived map JSON. The data licence applies to those map databases
+separately from the application and artwork. Engine, font and Rust
+notices are in notices/.
+
+Godot 4.7.2 stable release template
+Source: https://github.com/salman0ansari/dilli
+Git tree (git rev-parse 'HEAD^{tree}'):
+@TREE@

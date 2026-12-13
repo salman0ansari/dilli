@@ -1,0 +1,28 @@
+#!/bin/sh
+# Launch only this build's game and hand validated game options to Godot.
+set -eu
+umask 077
+case "$0" in
+    */*) folder=${0%/*} ;;
+    *) folder=. ;;
+esac
+CDPATH= cd -P -- "$folder/runtime" || exit 1
+if [ ! -x ./Dilli ] || [ ! -s ./Dilli.pck ] || [ ! -x ./bin/dilli-missions ]; then
+    echo 'Dilli: incomplete preview. Extract the entire folder with executable permissions.' >&2
+    exit 1
+fi
+check=no
+if [ "${1-}" = --check ]; then
+    check=yes
+    shift
+fi
+for option do
+    case "$option" in
+        --palika-errand|--estimated-landscaping|--footsteps|--illustrative-parking|--illustrative-sky|--illustrative-glazing|--msaa4) ;;
+        *) echo 'Unknown option. See START-HERE.txt. If using --check, put it first.' >&2; exit 2 ;;
+    esac
+done
+if [ "$check" = yes ]; then
+    exec ./Dilli --headless --audio-driver Dummy --quit-after 10 -- "$@"
+fi
+exec ./Dilli -- "$@"

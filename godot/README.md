@@ -4,6 +4,48 @@ A native Godot build for mapped public exteriors and optional missions. The
 existing Rust game remains the default executable for its separate simulation,
 economy and save system. No existing game saves are modified by Godot.
 
+## Connaught Place playable preview · Linux x86_64
+
+In the extracted `Dilli-Connaught` folder, use `./Play`. The public arcade is
+open without accepting any job. The two original errands unlock Central Park
+and the Gate 1 exterior as usual. The Palika garden extension is a free-roam
+preview unless you start with `--palika-errand` to gate it behind the optional
+[handbill delivery](#optional-prototype-the-garden-handbill). This build has a
+separate **Dilli Connaught Preview** profile. No editor or account is required.
+
+```sh
+sha256sum -c SHA256SUMS
+./Play --check
+./Play --palika-errand --estimated-landscaping --footsteps
+```
+
+The switches are independent and off by default. For controls, visual options,
+hardware requirements and save details see [START-HERE](../scripts/linux-preview/START-HERE.txt).
+The startup check is headless and does not test your graphics driver.
+
+### Build the preview from a committed tree
+
+Use Linux x86_64, GNU tools, Git, a C linker, Python 3 and the official
+Rust 1.100.1 host toolchain including standard-library notices. Get the
+official [Godot 4.7.2 Linux x86_64 editor and export templates](https://github.com/godotengine/godot-builds/releases/tag/4.7.2-stable).
+Extract `templates/linux_release.x86_64` from the templates archive. From the
+repository root, populate the Cargo cache once, then run the offline recipe:
+
+```sh
+cargo fetch --locked
+GODOT_BIN=/path/to/godot scripts/package-godot.sh \
+  /path/to/templates/linux_release.x86_64 dilli-connaught-place-linux-x86_64.tar.gz
+```
+
+Use a new output name. The script reads committed files, not a working game
+profile. It checks the editor, template and 32 generated assets, starts the
+release, tests the two jobs and optional third against the exported pack,
+then writes the source Git tree and checksums into the archive. The source
+project instructions below still use the normal ring unless explicitly
+exported with the terrace switch.
+
+## Run the source project
+
 1. Get [Godot 4.7.2](https://github.com/godotengine/godot-builds/releases/tag/4.7.2-stable) from the official release.
 2. Bake the original tileable surface maps with the command below. They are
    generated locally from code, not sampled from photos or other games. The
