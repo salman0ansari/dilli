@@ -17,6 +17,7 @@ mod palika;
 mod park;
 mod parking;
 mod public_realm;
+mod skylight;
 mod wayfinding;
 
 use mesh::Builder;
@@ -429,9 +430,14 @@ fn build_variant(map: &DistrictMap, terrace: bool) -> Result<Street, String> {
     public_realm::base(&mut scene, extent);
     let mut features = Vec::new();
     for f in &map.features {
+        let draw = if terrace && f.id == skylight::ID {
+            skylight::draw
+        } else {
+            Scene::render
+        };
         features.push(
             scene
-                .record(f, &map.source, Scene::render)
+                .record(f, &map.source, draw)
                 .map_err(|e| format!("{}: {e}", f.id))?,
         );
     }

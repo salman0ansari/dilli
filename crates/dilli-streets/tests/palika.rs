@@ -1,6 +1,8 @@
-use dilli_streets::{DistrictMap, Kind, Material, Point, build, build_palika_preview};
+use dilli_streets::{
+    Batch, DistrictMap, Kind, Material, Point, Street, build, build_palika_preview,
+};
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 fn map() -> DistrictMap {
     serde_json::from_str(include_str!(
@@ -9,8 +11,70 @@ fn map() -> DistrictMap {
     .unwrap()
 }
 
+const CENTRE: &str = "way/1566307660";
+
+fn checked_parts<'a>(scene: &'a Street, part: &Value) -> (&'a Batch, &'a [u32]) {
+    let mesh = scene
+        .batches
+        .iter()
+        .find(|mesh| mesh.material.name() == part["material"].as_str().unwrap())
+        .unwrap();
+    let start = part["first_index"].as_u64().unwrap() as usize;
+    let count = part["index_count"].as_u64().unwrap() as usize;
+    (mesh, &mesh.indices[start..start + count])
+}
+
+// A local replacement can shift the subsequent batch offsets. Comparing
+// indexed attributes, not just counts, catches unrelated geometry changes.
+fn same_draw(old: &Street, new: &Street, original: &Value, variant: &Value) {
+    let mut before = original.clone();
+    let before_parts = before["primitives"].take();
+    let mut after = variant.clone();
+    let after_parts = after["primitives"].take();
+    assert_eq!(before, after);
+    let a = before_parts.as_array().unwrap();
+    let b = after_parts.as_array().unwrap();
+    assert_eq!(a.len(), b.len());
+    for (s, t) in a.iter().zip(b) {
+        let (left, p) = checked_parts(old, s);
+        let (right, q) = checked_parts(new, t);
+        assert_eq!(left.material, right.material);
+        assert_eq!(p.len(), q.len());
+        for (&u, &v) in p.iter().zip(q) {
+            let (i, j) = (u as usize, v as usize);
+            assert_eq!(left.positions[i], right.positions[j]);
+            assert_eq!(left.normals[i], right.normals[j]);
+            assert_eq!(left.tangents[i], right.tangents[j]);
+            assert_eq!(left.uvs[i], right.uvs[j]);
+            assert_eq!(left.colors[i], right.colors[j]);
+        }
+    }
+}
+
+fn shell_limits(new: &Street, feature: &Value) {
+    let outer: Vec<Point> = serde_json::from_value(feature["roof_outline"].clone()).unwrap();
+    assert_eq!(feature["height_basis"], "estimated_illustrative_shell");
+    assert_eq!(feature["fitting"]["entrance"], false);
+    let mut apex = f32::NEG_INFINITY;
+    let mut size = 0;
+    for part in feature["primitives"].as_array().unwrap() {
+        let (mesh, indices) = checked_parts(new, part);
+        size += indices.len() / 3;
+        for &ix in indices {
+            let [x, y, z] = mesh.positions[ix as usize];
+            assert!(x.is_finite() && y.is_finite() && z.is_finite());
+            apex = apex.max(y);
+            // Every vertex must lie in all half-planes of the source ring.
+            for (a, b) in outer.iter().zip(outer.iter().cycle().skip(1)) {
+                assert!((b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]) >= -0.001);
+            }
+        }
+    }
+    assert!((apex - 3.42).abs() < 0.0001 && (1..4096).contains(&size));
+}
+
 #[test]
-fn optional_terrace_is_additive_and_not_a_wider_strip() {
+fn optional_terrace_keeps_the_previous_walk_and_all_unrelated_geometry() {
     let map = map();
     let old = build(&map).unwrap();
     let new = build_palika_preview(&map).unwrap();
@@ -18,7 +82,7 @@ fn optional_terrace_is_additive_and_not_a_wider_strip() {
     let b = &new.manifest;
     assert!(a.get("walking_extension").is_none());
     for (k, v) in a.as_object().unwrap() {
-        if !matches!(k.as_str(), "features" | "barriers" | "bounds") {
+        if !matches!(k.as_str(), "features" | "barriers" | "bounds" | "buildings") {
             assert_eq!(&b[k], v, "changed {k}");
         }
     }
@@ -27,7 +91,28 @@ fn optional_terrace_is_additive_and_not_a_wider_strip() {
     assert_eq!(ext["gameplay_boundary"]["real_fence"], false);
     let orig = a["features"].as_array().unwrap();
     let after = b["features"].as_array().unwrap();
-    assert!(after.starts_with(orig));
+    let old_buildings = a["buildings"].as_array().unwrap();
+    let new_buildings = b["buildings"].as_array().unwrap();
+    assert_eq!(old_buildings.len(), new_buildings.len());
+    for (x, y) in old_buildings.iter().zip(new_buildings) {
+        if x["id"] == CENTRE {
+            for key in ["id", "outer", "holes", "public_label"] {
+                assert_eq!(x[key], y[key]);
+            }
+            assert_eq!(y["height_basis"], "estimated_illustrative_shell");
+        } else {
+            assert_eq!(x, y);
+        }
+    }
+    for (x, y) in orig.iter().zip(after) {
+        if x["id"] == CENTRE {
+            assert_eq!(x["id"], y["id"]);
+            assert_eq!(x["roof_outline"], y["roof_outline"]);
+            shell_limits(&new, y);
+        } else {
+            same_draw(&old, &new, x, y);
+        }
+    }
     assert_eq!(after.len(), orig.len() + 1);
     let steps = after.last().unwrap();
     assert_eq!(steps["id"], "way/1306311539");
@@ -57,6 +142,18 @@ fn optional_terrace_is_additive_and_not_a_wider_strip() {
     assert_eq!(old.batches.len(), new.batches.len());
     for (left, right) in old.batches.iter().zip(&new.batches) {
         assert_eq!(left.material, right.material);
+        if [
+            Material::Plaster,
+            Material::Concrete,
+            Material::Steel,
+            Material::Glass,
+            Material::PaintedMetal,
+        ]
+        .contains(&left.material)
+        {
+            // Every non-shell draw in these batches was compared independently above.
+            continue;
+        }
         assert!(right.positions.starts_with(&left.positions));
         assert!(right.indices.starts_with(&left.indices));
         assert!(right.colors.starts_with(&left.colors));
@@ -148,4 +245,23 @@ fn changed_geometry_or_an_already_present_junction_needs_a_refit() {
         .unwrap(),
     );
     assert!(build_palika_preview(&map).is_err());
+}
+
+#[test]
+fn shell_requires_the_mapped_footprint_and_unmeasured_height() {
+    for change in ["footprint", "height", "path"] {
+        let mut map = map();
+        let id = if change == "path" {
+            "way/1566307658"
+        } else {
+            CENTRE
+        };
+        let f = map.features.iter_mut().find(|f| f.id == id).unwrap();
+        if change == "height" {
+            f.tags.insert("height".into(), "1.8".into());
+        } else {
+            f.points[1][1] += 1.;
+        }
+        assert!(build_palika_preview(&map).is_err());
+    }
 }

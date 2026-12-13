@@ -102,8 +102,23 @@ inside [an unnamed lawn](https://www.openstreetmap.org/way/485053607). NDMC
 lists the [Terrace Park on Palika Bazar and the separate Terrace Park on Palika Parking](https://ndmc.gov.in/council/Resolutions%202007/year%20wise/2008/31_03_2008.pdf#page=109).
 The game associates the first name with this lawn by location, not by a name
 tag on its boundary. The geometry has no underground floor or identified
-entrance. The plain building volumes, including circular outlines, retain
-generic estimated heights and finishes. Their function is not verified.
+entrance. Most plain volumes still use estimated heights and finishes. The two
+off-centre circular outlines have no verified use or special treatment.
+
+**One illustrative roof shell.** The Delhi Urban Art Commission's
+[Public Space Initiatives, §2.2.6, pp. 22–23, key 11](https://duac.org.in/Upload/City%20Level%20Studies/Landscape%20studies/653972439395802.pdf#page=13)
+shows a low skylight dome in the central ring of the **existing structures**
+plan, with an exterior photograph. This is a historical reference, not
+confirmation of the present site. The correspondence with [way 1566307660](https://www.openstreetmap.org/way/1566307660)
+is inferred from its position inside [path 1566307658](https://www.openstreetmap.org/way/1566307658).
+The OSM building tag alone does not establish its shape above ground.
+
+Only this preview replaces the generic central mass. The fourteen vertices
+of the mapped outline still define the plinth and collision perimeter.
+The 3.42 m height, curved profile, number and orientation of ribs and
+grilles, louvres, finish and colours are original estimates. The recesses
+are closed. There is no new door, interior, light source or observation of
+the market below. No photograph, plan or third-party model is bundled.
 
 **Source supplement.** The original query skipped steps. The tiny separate
 [palika-steps.json](palika-steps.json) and the [QA walk](../../godot/tests/palika-route.json)
@@ -157,3 +172,5 @@ The test walks from spawn, checks the south gate, follows the existing crossing
 and the new tread divisions, walks the garden loop and returns by the other
 path. It probes the clipped boundary and checks floor contact throughout the
 377.42 m gate-to-gate portion. Look for `DILLI_TEST_PALIKA_OK`.
+
+![Prototype approximation of the terrace garden skylight](../../docs/screenshots/palika-terrace-skylight.webp)

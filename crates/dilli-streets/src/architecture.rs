@@ -35,7 +35,7 @@ fn height(f: &Feature) -> (f32, &'static str) {
     (8.4, "estimated_unmeasured")
 }
 
-fn wall(
+pub(super) fn wall(
     b: &mut Builder,
     pts: &[Point],
     bottom: f32,
