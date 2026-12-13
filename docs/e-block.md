@@ -6,6 +6,8 @@ On the E Block side of Radial Road 6, look for the dark and rose-coloured
 stone edging. It turns twice around the corner, past two inlaid roundels,
 then follows the outside of the colonnade to its first deep setback.
 The same path leads back. No errand is required.
+The [Radial Road 6 side wall](e-block-return.md) has a row of shuttered
+windows beside the turn. The corner arcade remains clear.
 
 ![E Block in the game: the paving turns between a tree well and the colonnade](screenshots/e-block-turn.webp)
 

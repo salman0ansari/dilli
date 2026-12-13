@@ -27,6 +27,9 @@ For a different walk, leave B Block to the west and follow the park's
 outer curve south. Beyond Radial Road 1, look for F Block's two planted
 seating islands beside Radial Road 7. The short E Block pavement opposite
 is separate from the north walk. These are game routes, not directions.
+
+On the south path, walk past two shuttered kiosks to the Palika Bazar
+frontage. The market’s No. 1 is not Rajiv Chowk Metro Gate 1.
 The garden extension is a free-roam preview, not a completed mission.
 Central Park and the Rajiv Chowk Gate 1 approach are earned separately.
 
@@ -76,7 +79,7 @@ ABOUT
 A small reconstruction of public exteriors, not a complete city or a
 guide to real access. Mapped footprints and paths are combined with
 fitted facades, illustrative signs, planting and fictional access rules.
-No station or shop interiors, market entrance or pedestrian model.
+No station or shop interiors, entry into the market or pedestrian model.
 
 Map data © OpenStreetMap contributors, ODbL 1.0
 https://www.openstreetmap.org/copyright

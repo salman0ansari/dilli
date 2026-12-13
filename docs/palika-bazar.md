@@ -7,6 +7,7 @@
 walk west around Central Park from B Block and take the south path to the
 four flat tread bands. The market faces you at the fork. Try both garden
 paths or turn back here. No errand is needed to see the frontage.
+See the [two low kiosks](palika-forecourt.md) on the path north of the fork.
 
 The grilles stay shut in the game. There is no descent, interior, interaction
 or new unlock. The optional handbill still ends at the fork; only the original
