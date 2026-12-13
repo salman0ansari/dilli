@@ -13,12 +13,14 @@ pub mod export;
 mod flag;
 mod geo;
 mod mesh;
+mod palika;
 mod park;
 mod parking;
 mod public_realm;
 mod wayfinding;
 
 use mesh::Builder;
+pub use palika::build_palika_preview;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -309,6 +311,10 @@ impl Scene {
 /// Build surface geometry with mapped footprints and explicit estimation flags.
 /// Raises an error for malformed coordinates or identity collisions.
 pub fn build(map: &DistrictMap) -> Result<Street, String> {
+    build_variant(map, false)
+}
+
+fn build_variant(map: &DistrictMap, terrace: bool) -> Result<Street, String> {
     if map.features.is_empty() || map.source.is_empty() || map.attribution.is_empty() {
         return Err("missing source, attribution, or features".into());
     }
@@ -350,7 +356,7 @@ pub fn build(map: &DistrictMap) -> Result<Street, String> {
         .circle_center
         .or_else(|| inner.and_then(|road| geo::circle(&road.points)))
         .unwrap_or([(extent[0] + extent[2]) * 0.5, (extent[1] + extent[3]) * 0.5]);
-    let bounds = map.bounds.unwrap_or_else(|| {
+    let mut bounds = map.bounds.unwrap_or_else(|| {
         if inner.is_some() {
             [
                 center[0] - 205.,
@@ -432,6 +438,9 @@ pub fn build(map: &DistrictMap) -> Result<Street, String> {
     if let Some(point) = flag::supplement(map)? {
         features.push(scene.record(&point, &map.source, flag::draw)?);
     }
+    let extension = terrace
+        .then(|| palika::append(map, &mut scene, &mut features, &mut bounds))
+        .transpose()?;
     let (camera, target) = scene.camera.unwrap_or((
         [center[0], 1.65, center[1]],
         [center[0], 1.65, center[1] - 10.],
@@ -484,7 +493,7 @@ pub fn build(map: &DistrictMap) -> Result<Street, String> {
         .filter(|m| !m.indices.is_empty())
         .collect();
     let materials: Vec<_> = batches.iter().map(|b| b.material.name()).collect();
-    let manifest = json!({
+    let mut manifest = json!({
         "crossings":scene.entries,"fixtures":scene.fixtures,"parking_sites":parking_sites,
         "schema":1,"name":map.name,"origin":map.origin,"source":map.source,"attribution":map.attribution,
         "units":"metres","axis":"X east, Y up, Z south","camera":camera,"target":target,
@@ -492,6 +501,9 @@ pub fn build(map: &DistrictMap) -> Result<Street, String> {
         "materials":materials,"features":features,"landmarks":scene.landmarks,"trees":trees,"tree_sites":tree_sites,"anchors":scene.anchors,"approaches":scene.approaches,
         "notes":"Mapped ground geometry; fitted arcade, widths, elevations, vegetation and decoration are estimates, not survey data."
     });
+    if let Some(preview) = extension {
+        manifest["walking_extension"] = preview;
+    }
     Ok(Street {
         batches,
         camera,

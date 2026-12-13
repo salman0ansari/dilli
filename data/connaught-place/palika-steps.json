@@ -1,0 +1,25 @@
+{
+  "id": "way/1306311539",
+  "kind": "path",
+  "points": [
+    [
+      238.01,
+      3.56
+    ],
+    [
+      237.12,
+      6.57
+    ]
+  ],
+  "tags": {
+    "highway": "steps",
+    "step_count": "4",
+    "surface": "paving_stones"
+  },
+  "source": "OpenStreetMap way/1306311539 v1, 2024-08-08T07:59:55Z; nodes 555734712 v6 and 12098406091 v2; © OpenStreetMap contributors, ODbL 1.0",
+  "references": [
+    "https://www.openstreetmap.org/way/1306311539/history/1",
+    "https://www.openstreetmap.org/node/555734712/history/6",
+    "https://www.openstreetmap.org/node/12098406091/history/2"
+  ]
+}

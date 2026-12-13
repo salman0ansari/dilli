@@ -92,3 +92,68 @@ crossing the base requires a new fit. Its own feature record distinguishes:
 The flag cloth has a local thin-fabric shading treatment. If unavailable,
 the underlying two-sided mesh still renders. Neither the new landmark nor
 the material changes the progression required to enter the park.
+
+## Opt-in Palika terrace route prototype
+
+This is an **exterior walk test**, not a faithful recreation of the terrace or
+an entrance to the underground market. The existing OSM excerpt contains
+[the Palika Bazaar name point](https://www.openstreetmap.org/node/5810150756)
+inside [an unnamed lawn](https://www.openstreetmap.org/way/485053607). NDMC
+lists the [Terrace Park on Palika Bazar and the separate Terrace Park on Palika Parking](https://ndmc.gov.in/council/Resolutions%202007/year%20wise/2008/31_03_2008.pdf#page=109).
+The game associates the first name with this lawn by location, not by a name
+tag on its boundary. The geometry has no underground floor or identified
+entrance. The plain building volumes, including circular outlines, retain
+generic estimated heights and finishes. Their function is not verified.
+
+**Source supplement.** The original query skipped steps. The tiny separate
+[palika-steps.json](palika-steps.json) and the [QA walk](../../godot/tests/palika-route.json)
+are **© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)**,
+ODbL 1.0. [Way 1306311539 v1](https://www.openstreetmap.org/way/1306311539/history/1)
+(2024-08-08 07:59:55 UTC) has `highway=steps`, `step_count=4` and
+`surface=paving_stones`. Its endpoints are:
+
+- [555734712 v6](https://www.openstreetmap.org/node/555734712/history/6):
+  28.6313680° N, 77.2191387° E → [238.01, 3.56], shared with way 488537316.
+- [12098406091 v2](https://www.openstreetmap.org/node/12098406091/history/2):
+  28.6313409° N, 77.2191296° E → [237.12, 6.57], shared with way 1306311531.
+
+These coordinates use the existing `project(lon, lat)` function, yielding a
+3.139 m **horizontal** link. No rise, incline or absolute height is established.
+Four illustrated tread divisions lie flat at the adjacent 2.05 m estimated
+path width. The engine floor stays at y=0. This is not real-world routing,
+accessibility or current public-access information.
+
+**Try the prototype** in a disposable copy of the [prepared project](../../godot/README.md).
+From the repository root, export the map with the extra switch, then reimport:
+
+```sh
+cargo run --locked -p dilli-streets --example export -- --palika-terrace data/connaught-place/ring-excerpt.json godot/assets/connaught-place.glb
+godot --headless --path godot --editor --import
+godot --path godot --rendering-method forward_plus
+```
+
+Without the switch, the normal map is unchanged. Exporting with `--spatial`
+also works. The optional pedestrian's existing pin does **not** cover this
+alternate map. No mission, unlock, save migration or gate change is added.
+The walking extension uses only the part of the park polygon south of the old
+boundary. Its ten extra collision segments are gameplay limits, not mapped
+fences. The marker in `walking_extension.stop` is a vertex of path 1566307658
+on the garden loop, not an instruction to enter a building.
+
+**Check the walk** on Linux with the local mission helper. Start a fresh,
+isolated test profile; the second test must reuse the first test's save.
+
+```sh
+(
+  profile="$(mktemp -d)" || exit 1
+  export XDG_DATA_HOME="$profile/data" XDG_CONFIG_HOME="$profile/config" XDG_CACHE_HOME="$profile/cache"
+  mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+  godot --headless --fixed-fps 8 --path godot --script res://tests/mission_route.gd &&
+  godot --headless --fixed-fps 8 --path godot --script res://tests/palika_route.gd
+)
+```
+
+The test walks from spawn, checks the south gate, follows the existing crossing
+and the new tread divisions, walks the garden loop and returns by the other
+path. It probes the clipped boundary and checks floor contact throughout the
+377.42 m gate-to-gate portion. Look for `DILLI_TEST_PALIKA_OK`.
