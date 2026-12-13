@@ -53,6 +53,11 @@ default. To show and collide with them, launch with
 You can combine the two optional startup flags after the single `--`.
 No traffic, real car locations or access rules are inferred.
 
+The standard build uses a single compressed street mesh. An
+[optional spatial export](../docs/spatial-export.md) explains how to try
+cullable mesh chunks with a lossless Godot import, without
+changing the map, collisions, or saved progression.
+
 ## Native rendering checkpoint
 
 ![The Connaught Place arcade and its reconstructed curb, with illustrative trees and parked cars](../docs/screenshots/connaught-place-curbside.webp)

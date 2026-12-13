@@ -21,6 +21,11 @@ surfaces. Retain the linear vertex-color multiplier when replacing a material.
 Asphalt repeats every 3.2 m; other mapped surfaces use 2.4 m. The fallback PBR
 colors are useful for previews, not baked photos or externally sourced textures.
 
+The default is one mesh with the usual Godot import settings. The optional
+`--spatial` export keeps the same sidecar but moves dense detail to cullable
+meshes. For full-precision import, source-index mapping, trade-offs and the
+four-view comparison, see [spatial export](../../docs/spatial-export.md).
+
 ## What the map proves
 
 The included Connaught Place input is **© OpenStreetMap contributors**,

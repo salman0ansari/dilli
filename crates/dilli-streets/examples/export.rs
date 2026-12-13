@@ -2,16 +2,21 @@ use dilli_streets::{DistrictMap, build, export};
 use std::{error::Error, fs, path::PathBuf};
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let mut args = std::env::args_os().skip(1).map(PathBuf::from);
+    let mut args = std::env::args_os().skip(1).map(PathBuf::from).peekable();
+    let spatial = args.next_if(|p| p.as_os_str() == "--spatial").is_some();
     let (Some(input), Some(output), None) = (args.next(), args.next(), args.next()) else {
-        return Err("usage: export INPUT.json OUTPUT.glb".into());
+        return Err("usage: export [--spatial] INPUT.json OUTPUT.glb".into());
     };
     if input == output.with_extension("json") {
         return Err("output sidecar would overwrite input".into());
     }
     let map: DistrictMap = serde_json::from_slice(&fs::read(input)?)?;
     let street = build(&map)?;
-    export::write(&street, &output)?;
+    if spatial {
+        export::write_spatial(&street, &output)?;
+    } else {
+        export::write(&street, &output)?;
+    }
     let faces = street
         .batches
         .iter()

@@ -81,7 +81,7 @@ pub fn linear(rgb: u32) -> [f32; 4] {
 }
 
 impl Batch {
-    fn new(material: Material) -> Self {
+    pub(super) fn new(material: Material) -> Self {
         Self {
             material,
             positions: Vec::new(),

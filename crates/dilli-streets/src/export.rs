@@ -1,4 +1,5 @@
 //! Minimal glTF 2.0 binary writer. No engine bindings or network access.
+mod spatial;
 use super::{Batch, Material, Street};
 use serde_json::{Value, json};
 use std::io;
@@ -95,6 +96,42 @@ pub fn glb(street: &Street) -> io::Result<Vec<u8>> {
         .enumerate()
         .map(|(i, b)| bin.primitive(b, i))
         .collect();
+    encode(
+        street,
+        bin,
+        vec![json!({"name":"Mapped street","primitives":shapes})],
+        false,
+    )
+}
+
+/// Encode the same triangles as separate spatial meshes for engine culling.
+/// Each primitive carries `extras.sourceIndexRanges` so index ranges in the
+/// unchanged sidecar can still be resolved after partitioning.
+pub fn spatial_glb(street: &Street) -> io::Result<Vec<u8>> {
+    let mut bin = Binary::default();
+    let meshes = spatial::meshes(street, &mut bin)?;
+    encode(street, bin, meshes, true)
+}
+
+fn encode(
+    street: &Street,
+    bin: Binary,
+    meshes: Vec<Value>,
+    partitioned: bool,
+) -> io::Result<Vec<u8>> {
+    let nodes: Vec<_> = meshes
+        .iter()
+        .enumerate()
+        .map(|(i, m)| {
+            let name = if partitioned {
+                m["name"].as_str().unwrap_or("District")
+            } else {
+                "District"
+            };
+            json!({"name":name,"mesh":i})
+        })
+        .collect();
+    let roots: Vec<_> = (0..nodes.len()).collect();
     let mats: Vec<_> = street
         .batches
         .iter()
@@ -102,9 +139,8 @@ pub fn glb(street: &Street) -> io::Result<Vec<u8>> {
         .collect();
     let manifest = json!({
         "asset":{"version":"2.0","generator":"DILLI metric public exteriors","copyright":street.manifest["attribution"]},
-        "scene":0,"scenes":[{"name":"Public exterior","nodes":[0]}],
-        "nodes":[{"name":"District","mesh":0}],
-        "meshes":[{"name":"Mapped street","primitives":shapes}],
+        "scene":0,"scenes":[{"name":"Public exterior","nodes":roots}],
+        "nodes":nodes,"meshes":meshes,
         "materials":mats,"accessors":bin.accessors,"bufferViews":bin.views,
         "buffers":[{"byteLength":bin.bytes.len()}]
     });
@@ -125,10 +161,23 @@ pub fn glb(street: &Street) -> io::Result<Vec<u8>> {
 
 /// Write a binary model and a sibling JSON provenance/collision manifest.
 pub fn write(street: &Street, path: &Path) -> io::Result<()> {
+    write_encoded(street, path, glb)
+}
+
+/// Write the optional spatial mesh layout and the same JSON sidecar.
+pub fn write_spatial(street: &Street, path: &Path) -> io::Result<()> {
+    write_encoded(street, path, spatial_glb)
+}
+
+fn write_encoded(
+    street: &Street,
+    path: &Path,
+    encoder: fn(&Street) -> io::Result<Vec<u8>>,
+) -> io::Result<()> {
     if !path.extension().is_some_and(|e| e == "glb") {
         return Err(io::Error::other("output path must end in .glb"));
     }
-    std::fs::write(path, glb(street)?)?;
+    std::fs::write(path, encoder(street)?)?;
     std::fs::write(
         path.with_extension("json"),
         serde_json::to_vec(&street.manifest)?,
