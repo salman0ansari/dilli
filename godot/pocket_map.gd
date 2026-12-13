@@ -143,7 +143,7 @@ func _read_terrace(data: Dictionary) -> void:
 	var ne := Vector2(_bounds.end.x, nw.y)
 	_outline_game = PackedVector2Array([nw])
 	if _walks and not _notch.is_empty() and _body.get_parent().has_node("CharkhaOverlook"):
-		_spur = Overlook.outline()
+		_spur = Overlook.Regal.outline(Overlook.outline())
 		_outline_game.append_array(_spur)
 	_outline_game.append(Vector2(nw.x, Handbill.CUT))
 	_outline_game.append_array(_notch)
@@ -270,7 +270,12 @@ func _layout() -> void:
 	_pins.queue_redraw()
 
 func _scale() -> float:
-	return (_paper.size.x - 24.0) / maxf(_bounds.size.x, _bounds.size.y)
+	# Keep the measured diagram centre and the player's whole arrow in
+	# frame. The farthest west bend extends beyond the old square's pad.
+	var side := maxf(_bounds.size.x, _bounds.size.y)
+	if not _spur.is_empty():
+		side = maxf(side, 2.0 * (_bounds.get_center().x - 23.0))
+	return (_paper.size.x - 24.0) / side
 
 func _project(p: Vector2) -> Vector2:
 	return _paper.size * 0.5 + (p - _bounds.get_center()) * _scale()
@@ -302,7 +307,8 @@ func _draw_plan() -> void:
 		_trace([Walks.COMMON[-1]] + Walks.WEST, WEST_INK)
 		if not _spur.is_empty():
 			# Spur points to the player's stop, never to the fenced grounds.
-			_trace(Overlook.PATH, WEST_INK)
+			_trace(Overlook.PATH + Overlook.Regal.LINE, WEST_INK)
+			_paper.draw_circle(_project(Overlook.Regal.VISTA), 3.1, WEST_INK, true, -1.0, true)
 			_paper.draw_circle(_project(Overlook.VIEW), 3.9, PAPER)
 			_paper.draw_circle(_project(Overlook.VIEW), 2.7, WEST_INK, false, 1.6, true)
 	_paper.draw_rect(area.grow(-0.5), Color("8d978d"), false, 1.0)
@@ -437,7 +443,7 @@ func _walk_key(x: float, end: float, y: float) -> void:
 	var east := "D · E north" if _tight else "D Block · E north"
 	var west := "F plaza via west"
 	if not _spur.is_empty():
-		west = "F · Charkha" if _tight else "F plaza · Charkha"
+		west = "F · Charkha · Regal" if _tight else "F plaza · Charkha · Regal"
 	var start := "Free from B"
 	var chip := 12.0 if _tight else 19.0
 	var font := get_theme_default_font()

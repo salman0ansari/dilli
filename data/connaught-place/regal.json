@@ -1,0 +1,17 @@
+{
+  "attribution": "© OpenStreetMap contributors, ODbL 1.0",
+  "license": "https://www.openstreetmap.org/copyright",
+  "origin_lon_lat": [77.2167, 28.6314],
+  "units": "projected metres, X east / Z south, scripts/project_osm_excerpt.py",
+  "point": {
+    "id": "node/4543453289",
+    "version": 4,
+    "tags": {"name:en": "Regal Cinema"},
+    "at": [27.65, 81.08]
+  },
+  "existing_ring_features": {
+    "building": {"id": "way/103176783", "version": 3, "face_vertices": [3, 4]},
+    "sidewalk": {"id": "way/1233744938", "version": 5, "first_segment": [17, 18], "last_segment": [27, 28]}
+  },
+  "scope": "Place name and point only. Zero-based indices refer to ring-excerpt.json. The point is not a door. The facade, heights, pavement widths and exact game stop are estimates, not OpenStreetMap features."
+}

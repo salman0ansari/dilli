@@ -51,10 +51,10 @@ func _check_shell() -> void:
 		for i in 2:
 			clearance = minf(clearance, p.distance_to(Geometry2D.get_closest_point_to_segment(p, RR2[i], RR2[i+1])) - 4.875)
 	_require(clearance > 0.52, "Entered the inferred lane")
-	# At most 5 cm between probes, including the four new corners. Check
+	# At most 5 cm between probes, including the Outer Circle arm. Check
 	# the two retained wall pieces on their full spans, not just near spawn.
 	var boundary := PackedVector2Array([Vector2(Overlook.CUT, -359.49936)])
-	boundary.append_array(rim)
+	boundary.append_array(Overlook.Regal.outline(rim))
 	boundary.append(Vector2(Overlook.CUT, 157.72))
 	for i in boundary.size() - 1:
 		var a := boundary[i]
@@ -110,7 +110,7 @@ func _contact(origin: Vector2, aim: Vector2) -> bool:
 	_forward(false)
 	var p := _position()
 	var gap := INF
-	for i in 3:
+	for i: int in [0, 2]:
 		gap = minf(gap, p.distance_to(Geometry2D.get_closest_point_to_segment(p, rim[i], rim[i+1])))
 	if not _require(player.is_on_wall() and player.is_on_floor() and Geometry2D.is_point_in_polygon(p, rim), "Escaped spur"): return false
 	if not _require(absf(gap - 0.39) < 0.025 and street.missions.gate_notice.is_empty(), "Unexpected wall contact"): return false
@@ -157,7 +157,7 @@ func _visit() -> bool:
 	await _face("overlook-map", PIN, 3.1)
 	if not await _inspect_pins(): return false
 	var m: Control = street.pocket_map
-	_require(m._spur == rim and Geometry2D.is_point_in_polygon(stop, m._outline_game), "Off the map")
+	_require(m._spur == Overlook.Regal.outline(rim) and Geometry2D.is_point_in_polygon(stop, m._outline_game), "Off the map")
 	_require(not Geometry2D.is_point_in_polygon(PIN, m._outline_game), "Advertised a venue visit")
 	_hold(false)
 	_interact()
@@ -174,8 +174,10 @@ func _contact_cases() -> bool:
 	var axis := FIRST.direction_to(LAST)
 	var normal := Vector2(axis.y,-axis.x)
 	var near := Overlook.SEAM + axis*22.9 + normal*0.20
-	for p: Vector2 in [rim[1], rim[2], (rim[1]+rim[2])*0.5]:
-		if not await _contact(near, p): return false
+	# The old end cap opens onto the new walk. Both retained sides must
+	# still stop the player in the taper as well as at the midpoint.
+	for s: float in [-1.0, 1.0]:
+		if not await _contact(near, near + normal*s): return false
 	var centre := Overlook.SEAM + axis*11.5
 	for s: float in [-1.0, 1.0]:
 		if not await _contact(centre, centre + normal*s): return false

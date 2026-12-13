@@ -1,8 +1,9 @@
 extends "res://palika_stone.gd"
-## The end of a public sidewalk, not an entrance to the museum. The existing
-## GLB already contains the paving beyond the old cut. Open only that sliver.
+## A view from a public sidewalk, not an entrance to the museum. The existing
+## GLB contains the paving beyond the west wall. Open only the sidewalk.
 ## X east, Z south (metres). © OpenStreetMap contributors, ODbL 1.0.
 ## See docs/charkha-overlook.md for node and fence versions and fit limits.
+const Regal := preload("res://regal_walk.gd")
 const CUT := 87.49456787109375
 const SOURCE := Vector2(106.49, -49.93) # way/1233744938, nodes 17 → 18
 const STEP_TURN := Vector2(59.87, -27.44)
@@ -28,7 +29,7 @@ static func fits(data: Dictionary) -> bool:
 
 # Clip the two sides to the old west cut. At the far end the assumed
 # three-lane width comes close to the path centre. Taper the game boundary
-# on that side, not the route. The cross cap precedes the steps junction.
+# on that side, not the route. The old cap corners form the next joint.
 static func outline() -> PackedVector2Array:
 	var along := SOURCE.direction_to(STEP_TURN)
 	var inward := Vector2(along.y, -along.x)
@@ -42,16 +43,18 @@ func install(street: Node3D, data: Dictionary) -> bool:
 	root.name = "CharkhaOverlook"
 	var rim := outline()
 	# Keep the original side at both ends of the short slot, with the same
-	# depth and absolute limits. The three narrow spans overlap at corners.
+	# depth and absolute limits. Preserve both old sides; the end cap alone
+	# gives way to the continued walk. No side outlet to the step paths.
 	_span(root, Vector2(CUT, data.bounds[1]), rim[0])
 	_span(root, rim[-1], Vector2(CUT, data.bounds[3]))
-	for i in 3:
+	for i: int in [0, 2]:
 		_span(root, rim[i], rim[i + 1], 0.07)
 	var along := SOURCE.direction_to(STEP_TURN)
 	# A level subfloor under the original pavers. The two end walls and the
 	# rest of the old rectangular ground plane are not moved or resized.
 	_box_shape(root, SEAM + along * 12.2, along, Vector3(25.4, 0.4, 2.1), -0.2)
 	_exterior(root, street.mapped_surfaces)
+	Regal.new().install(root, rim, street.mapped_surfaces)
 	street.add_child(root)
 	return true
 

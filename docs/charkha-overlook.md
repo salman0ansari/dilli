@@ -2,8 +2,9 @@
 
 Take the **purple fork on the left** of the in-game map. It starts on the
 same walk from B Block as [F plaza](f-block.md), then branches west near
-the south-west corner of the park. At the short end of the trace, turn
-south-west to face the steel wheel. Hold **M** to see where you are.
+the south-west corner of the park. At the **open circle** on the purple line,
+turn south-west to face the steel wheel. Hold **M** to see where you are.
+The line now continues round the corner to [the Regal view](regal-outer-circle.md).
 
 ![Dilli's free public-side overlook: the Charkha beyond the fence, the free purple branch and three locked destinations. The museum cannot be entered.](screenshots/charkha-overlook.webp)
 
@@ -16,9 +17,9 @@ safety, current access or opening information is implied.
 ## What moved, what didn't
 
 The walk from spawn is about **485 m**. Most of it was already in the
-scene. Only the last **24.4 m** of the game boundary changed: a narrow
-return along the baked pavers replaces a short interval of the west wall.
-The operational stop is 23.865 m along that return, before its cross cap.
+scene. The final **24.4 m** to this first view now form a narrow
+return along the baked pavers through a short interval of the west wall.
+The original stop is 23.865 m along that return, just before the new bend.
 The old outline still closes the rest of the edge. No other walk, mission
 zone or save format moved.
 
@@ -72,15 +73,17 @@ XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 60 --path godot \
 ```
 
 The first run sends W through the normal controller, tests the pocket
-map, presses into both sides, both far corners and the end cap, then
-walks home. It checks 901 centre clearances and 11,315 wall samples.
-Including those extra detours, the walk is 1,000.82 m. Look for
+map, presses into both sides in the middle and at the taper, then
+walks home. It checks 901 centre clearances and 15,992 wall samples,
+including the Outer Circle continuation. With detours it covers about
+997 m. Look for
 `OVERLOOK_RETURN_OK`; it must not start navigation or write either save.
 The second run accepts a B Block job, detours to the viewpoint and checks
 the return to the existing guide grid with the park locked. Look for
 `OVERLOOK_GUIDE_OK`.
 
-The image here is the unedited `overlook-map.webp` at the reached eye,
+The image here is the unedited `overlook-map.webp` from before the Regal
+continuation, at the same reached eye,
 Godot 4.7.2 Forward+ on X11, software Vulkan, 1440 × 900. To record both
 the unobstructed frame and the same pose holding M:
 

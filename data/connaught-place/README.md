@@ -23,6 +23,15 @@ node used only for an estimated bearing. It changes neither base excerpt.
 See [the exterior walk](../../docs/charkha-overlook.md) for source versions,
 the distinction between mapped and fitted geometry, and the game limits.
 
+## Regal Cinema viewpoint
+
+[regal.json](regal.json) adds one English-name point, also
+**© OpenStreetMap contributors, [ODbL 1.0](https://www.openstreetmap.org/copyright)**.
+Its building and footway references index the existing ring sample. The
+[Outer Circle walk](../../docs/regal-outer-circle.md) ends on the opposite
+side of the road. The stop and the historical frontage are fitted, not
+mapped entrances. Both base excerpts remain unchanged.
+
 ## Extended ring sample
 
 `ring-excerpt.json` merges the surface excerpt above with a separate bounded
