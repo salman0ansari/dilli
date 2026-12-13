@@ -18,3 +18,15 @@ the framed-print displays. In a close software-renderer test, the median
 paired frame interval rose 2.37%, with the middle half ranging from 6.09%
 faster to 5.20% slower. Draw count and geometry were unchanged. This is not
 a hardware performance claim.
+
+## Door fittings
+
+Each fitted arcade pull has two small mounts that connect it to the existing
+glazing. These authored hardware details add no colliders, reach no farther
+than the previous handle, and do not model real businesses or unlock doors.
+
+![Door pull mounted to fitted arcade glazing](screenshots/connaught-place-arcade-door-pull.webp)
+
+In the compressed Godot import, all 154 mounts connected both surfaces. The
+fittings add 3,696 triangles (+0.77%) without a new material. The same
+walking path, collisions and mission gates are preserved.

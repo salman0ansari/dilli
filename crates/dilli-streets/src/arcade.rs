@@ -163,13 +163,33 @@ fn display(b: &mut Builder, f: Frame, w: f32, style: u32) {
             V(0.032, 3.52, 0.055),
         );
         if k == cols / 2 {
+            let pull_x = x - span * 0.38;
             f.block(
                 b,
                 Aluminium,
                 0xbcad88,
-                V(x - span * 0.38, 1.12, 0.19),
+                V(pull_x, 1.12, 0.19),
                 V(0.032, 0.58, 0.052),
             );
+            // The grip's back is 38 mm off the pane. Seat two bronze
+            // standoffs through it, overlapping both ends enough to survive
+            // the compressed scene import. Neither projects past the grip.
+            for y in [0.905, 1.335] {
+                f.block(
+                    b,
+                    Aluminium,
+                    0x756647,
+                    V(pull_x, y, 0.128),
+                    V(0.052, 0.052, 0.022),
+                );
+                f.block(
+                    b,
+                    Aluminium,
+                    0xaa966e,
+                    V(pull_x, y, 0.145),
+                    V(0.024, 0.026, 0.060),
+                );
+            }
         }
     }
     f.block(b, Enamel, 0x242526, V(0., 3.19, 0.18), V(w, 0.50, 0.34));
