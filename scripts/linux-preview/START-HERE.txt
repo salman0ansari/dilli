@@ -1,0 +1,46 @@
+DILLI  /  CONNAUGHT PLACE
+Linux x86_64    •    Private playable preview    •    @DATE@
+
+START
+Extract the entire archive to a local folder on a Linux filesystem.
+Inside Dilli, launch ./Dilli. Keep Dilli.pck and bin/dilli-missions in place.
+No Godot editor, Rust install, internet connection, or account is needed.
+Use a modern x86_64 Linux desktop (glibc 2.34+) with Vulkan drivers and a
+Forward+ capable GPU. The first start may take a while to compile shaders.
+
+WALK
+W A S D        Walk                         Shift       Run
+Arrow keys     Look around                  Mouse click Capture mouse to look
+Hold M         Open the pocket map          E           Talk / hand in
+Esc            Release captured mouse, or exit when the mouse is free
+
+Explore B Block for as long as you like. For the first errand, walk right
+towards the arcade from the starting view. Look for the E prompt to help
+Noor find a sketchbook. Return it to open Central Park. Back at the arcade,
+accept the print delivery and bring back the receipt to unlock the Rajiv
+Chowk Gate 1 exterior. You can return to both areas without a job.
+
+PROGRESS
+The app saves mission progress, not your exact position. Your next visit
+begins at B Block. The game shares its local progression record with the
+Godot street build on this account; it does not use the older Rust game's
+save. Usual Linux path under the XDG data folder:
+  godot/app_userdata/Dilli — Street Rendering/dilli-progression-v1.txt
+For a separate profile, launch with XDG_DATA_HOME set to an empty folder.
+
+ABOUT THIS BUILD
+This is a small public-exterior reconstruction, not all of Delhi. Mapped
+footprints, paths and trees are combined with fitted facades, textures,
+foliage and fictional access rules. No station interiors, pedestrian model
+or Palika prototype are included. This is not for real-world navigation.
+
+Map data © OpenStreetMap contributors, ODbL 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+The map-data folder includes the source map excerpt, flagpole point and
+the derived game-side JSON used by the scene. The data license applies to
+those map databases separately from the application and artwork.
+
+Source: https://github.com/salman0ansari/dilli/tree/@COMMIT@
+Engine: Godot 4.7.2 stable release template. See notices for component terms.
+To verify the extracted files, run: sha256sum -c SHA256SUMS

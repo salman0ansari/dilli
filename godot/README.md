@@ -70,6 +70,43 @@ To add soft curtain folds and reflections to the upper arcade windows, append
 inside the buildings. The [visual options](../docs/render-options.md) also
 cover the optional sky and smoother edges. All are off by default.
 
+## Package an offline Linux x86_64 preview
+
+**Playing an archive:** Extract the entire folder to a Linux filesystem and
+run `cd Dilli && ./Dilli`. Keep `Dilli.pck` and `bin/dilli-missions` beside
+the game. You need a modern x86_64 Linux desktop (glibc 2.34+) with Vulkan
+drivers for Forward+, not a Godot editor, Rust, an account or a connection.
+Use `sha256sum -c SHA256SUMS` inside `Dilli` to verify the unpacked files.
+
+**Building from Git:** Install the official Rust 1.100.1 toolchain, C linker,
+Bash, Python 3, Git and GNU tar, gzip, coreutils and findutils. Put the
+[standard Godot 4.7.2 Linux x86_64 editor and export templates](https://github.com/godotengine/godot-builds/releases/tag/4.7.2-stable)
+on disk. Extract `templates/linux_release.x86_64` from the standard `.tpz`.
+The packager checks both executables by SHA-256 before use. If needed, prime
+the crates.io cache separately with `cargo fetch --locked` in the repo.
+
+From the repository root, choose a new output file on a filesystem that
+permits execution and hard links:
+
+```sh
+GODOT_BIN="/path/to/godot" bash scripts/package-godot.sh \
+  "/path/to/templates/linux_release.x86_64" "../dilli-linux-x86_64.tar.gz"
+```
+
+This command uses frozen, offline Cargo builds. It stages game sources and
+packaging files from the same commit into a temporary directory next to the
+archive. Local assets, player profiles and existing output files are not
+used or replaced. The script checks the generated map and textures, starts
+the release executable headlessly and tests both unlocks and revisits against
+the exported PCK with a separate test runner. It ships neither test code nor
+saves. This does not establish GPU performance.
+
+Two builds of the same commit with the same tools should match byte for byte.
+The archive records the commit and its UTC date, so even a packaging-only
+commit changes the archive digest. Compare the game, pack and helper hashes
+in `SHA256SUMS` separately. Review intentional changes to the street export
+or materials before updating the pinned asset digest in the script.
+
 ## Native rendering checkpoint
 
 ![The Connaught Place arcade and its reconstructed curb, with illustrative trees and parked cars](../docs/screenshots/connaught-place-curbside.webp)
