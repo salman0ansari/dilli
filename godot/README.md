@@ -49,7 +49,7 @@ change rewards, access or saved progress. [Tree bake and provenance](TREE_ASSETS
 
 ![The mapped Connaught Place arcade, with procedural shop displays and the optional mission prompt](../docs/screenshots/connaught-place-ring.webp)
 
-Native Forward+ capture of the Godot build. The original displays are set
+Earlier native Forward+ capture of the Godot build, before the concrete, paving, sandstone, timber and grass materials were rebuilt. The original displays are set
 dressing, not reproductions of real stores. [Mapped tree checkpoint](../docs/screenshots/connaught-place-trees.webp) shows a tree mesh at its OpenStreetMap position. [Earlier B Block capture](../docs/screenshots/connaught-place-b-block.webp).
 
 The colonnade is modeled to fit public footprints. Unknown building heights,
@@ -58,6 +58,13 @@ dimensions. Compatibility fallback can test movement but doesn't prove Forward+
 lighting. The fallback street is explicitly marked as an unmapped material test.
 
 ## Check the walk and progression
+
+From a committed Linux checkout with Git, Rust, Godot and coreutils installed,
+run `bash scripts/smoke-godot.sh` from anywhere inside the repository. The script
+exports the exact commit, rebuilds the offline assets, and tests both landmarks
+in a disposable Godot profile. It ignores local generated files and player
+saves. Set `GODOT_BIN` if Godot is installed under a different command name.
+This tests gameplay and setup, not Forward+ visual quality.
 
 Use an **empty disposable Godot user-data profile**; the test refuses to write
 into an existing mission save. On Linux:
