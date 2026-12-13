@@ -32,6 +32,13 @@ economy and save system. No existing game saves are modified by Godot.
 **Controls:** WASD walks, Shift runs, arrows look, click captures the mouse,
 E interacts at a marked meeting point, and Esc releases the mouse or quits.
 
+**Optional footfalls:** run `godot --path godot -- --footsteps` for this
+session. The mapped walk synthesizes four short heel and sole sounds locally.
+Running gives a quicker, firmer step. Only ground distance actually covered
+counts: turning, pushing against a wall or a locked boundary, pausing and
+switching away stay quiet. There’s one general shoe sound, not a surface
+simulation. No recordings or downloads are needed. Omit the flag for silence.
+
 Hold **M** for a north-up pocket map. The blue arrow shows your current
 in-game position and facing. Numbers match the key, which names each public
 area and says whether it’s open or locked. The flag appears on the map after
@@ -112,6 +119,19 @@ XDG_DATA_HOME="$qa/data" XDG_CONFIG_HOME="$qa/config" XDG_CACHE_HOME="$qa/cache"
 The test walks the exported streets with the normal CharacterBody collisions,
 checks both gates, interacts through the game input handler, and reloads the saved
 state. It should end with `DILLI_TEST_MAPPED_MISSION_ROUTE_OK`.
+
+To check footfalls, use the same prepared map and helper in a fresh profile.
+The headless test checks PCM generation, cue timing and movement without
+queuing playback on the audio device. Use the launch command above to listen.
+
+```sh
+(
+  qa="$(mktemp -d)" || exit 1
+  export XDG_DATA_HOME="$qa/data" XDG_CONFIG_HOME="$qa/config" XDG_CACHE_HOME="$qa/cache"
+  godot --headless --path godot --script res://tests/footsteps.gd &&
+  godot --headless --path godot --script res://tests/footsteps.gd -- --footsteps
+)
+```
 
 To test the pocket map in a prepared Linux build, use a fresh profile:
 
