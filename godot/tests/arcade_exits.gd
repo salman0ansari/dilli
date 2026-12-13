@@ -1,5 +1,5 @@
 extends "res://tests/mission_route.gd"
-## Requires the normal ring export and a new, disposable profile. Walk the
+## Requires a full ring or terrace export and a new, disposable profile. Walk the
 ## two exits in both directions without a quest, route planner or teleports.
 const Exits := preload("res://arcade_exits.gd")
 const A := Vector2(120.980, -172.835)
@@ -7,9 +7,11 @@ const B := Vector2(266.024, -320.965)
 # The first pair is the bay opening, the last a recorded crossing point.
 const A_TURN := [[122.545, -172.773], [168.30, -170.95]]
 const B_TURN := [[266.041, -319.404], [266.51, -277.75]]
+# Curve around the fitted bollards in both directions; a straight diagonal
+# brushes the post near (144.43, -216.89) on the return walk at 60 Hz.
 const A_LINK := [
-	[178.0, -271.5], [169.0, -260.0], [150.0, -228.0], [147.0, -222.6],
-	[140.2, -208.6], [139.5, -185.5], [139.2, -173.5], [127.8, -172.563], A_TURN[0]
+	[178.0, -271.5], [169.0, -260.0], [150.0, -228.0], [146.0, -222.6], [142.9, -216.9],
+	[140.2, -208.6], [140.6, -204.0], [139.5, -185.5], [139.2, -173.5], [127.8, -172.563], A_TURN[0]
 ]
 
 func _check(block: String, center: Vector2, turn: Array) -> void:
