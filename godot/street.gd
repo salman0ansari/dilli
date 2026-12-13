@@ -536,6 +536,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if captured:
 			captured = false
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		elif footsteps != null:
+			footsteps.request_quit()
 		else:
 			get_tree().quit(0)
 

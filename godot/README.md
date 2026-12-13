@@ -186,6 +186,32 @@ queuing playback on the audio device. Use the launch command above to listen.
 )
 ```
 
+For the shutdown check, use a Linux desktop session, not headless mode. The
+Dummy driver exercises the mixer without testing speakers. Each run closes
+the mapped game in the frame a step starts, checks that a captured mouse is
+released first, and checks the complete shutdown log for leaked objects.
+
+```sh
+(
+  set -eu
+  qa="$(mktemp -d)"
+  export XDG_DATA_HOME="$qa/data" XDG_CONFIG_HOME="$qa/config" XDG_CACHE_HOME="$qa/cache"
+  for how in escape window; do
+    log="$qa/$how.log"
+    DILLI_TEST_CLOSE="$how" timeout 90 godot --path godot --verbose --audio-driver Dummy \
+      --disable-render-loop --script res://tests/footstep_exit.gd -- --footsteps \
+      >"$log" 2>&1 || { tail -30 "$log"; exit 1; }
+    grep -Fx "DILLI_FOOTSTEP_CLOSE_OK $how" "$log"
+    if grep -E 'ERROR:|ObjectDB|Leaked instance' "$log"; then exit 1; fi
+  done
+)
+```
+
+With footfalls enabled, Esc and window close stop new steps immediately. The
+game waits only while the mixer still owns the last playback, checking a
+110 ms deadline each frame. Idle exits and the default silent game skip the
+wait. A direct `SceneTree.quit()` in an external tool bypasses this cleanup.
+
 To test the pocket map in a prepared Linux build, use a fresh profile:
 
 ```sh
