@@ -1,11 +1,15 @@
 extends AudioStreamPlayer
-## Optional first-person foley. No polling, terrain queries, or gameplay RNG.
+## Optional first-person foley. No gameplay polling, terrain queries or shared RNG.
 const RATE := 22050
+# One long mixer block (4096 frames at 44.1 kHz) plus a frame for cleanup.
+const CLOSE_BUDGET_MS := 110
 const SPACING := [1.02, 0.96, 1.04, 0.98]
 var _clips: Array[AudioStreamWAV] = []
 var _phase := 0.5
 var _steps := 0
 var _focused := false
+var _closing := false
+var _retiring_id := 0
 var _headless := DisplayServer.get_name() == "headless"
 
 
@@ -14,8 +18,31 @@ func _ready() -> void:
 	_focused = _headless or window.has_focus()
 	window.focus_exited.connect(_focus.bind(false))
 	window.focus_entered.connect(_focus.bind(true))
+	if not _headless and window == get_tree().root and get_tree().auto_accept_quit:
+		get_tree().auto_accept_quit = false
+		window.close_requested.connect(request_quit)
 	for i in SPACING.size():
 		_clips.append(_synthesize(i))
+
+
+func _exit_tree() -> void:
+	var window := get_window()
+	if window.close_requested.is_connected(request_quit):
+		window.close_requested.disconnect(request_quit)
+		get_tree().auto_accept_quit = true
+
+
+# stop() queues a fade. Let the mixer release the last playback, not the
+# whole clip. A stalled driver must not trap the player in the application.
+func request_quit() -> void:
+	if _closing:
+		return
+	_closing = true
+	var deadline := Time.get_ticks_msec() + CLOSE_BUDGET_MS
+	_quiet()
+	while is_instance_id_valid(_retiring_id) and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	get_tree().quit(0)
 
 
 func _focus(active: bool) -> void:
@@ -31,13 +58,16 @@ func _notification(what: int) -> void:
 
 func _quiet() -> void:
 	_phase = 0.5
+	# Focus loss can precede the close event. Keep only the ID, never a reference.
+	if has_stream_playback():
+		_retiring_id = get_stream_playback().get_instance_id()
 	stop()
 	stream = null
 
 
 # Called after collision resolution and mission gates, never from raw input.
 func travel(motion: Vector3, grounded: bool, delta: float) -> void:
-	if not grounded or not _focused or not can_process() or delta <= 0.0 or delta > 0.1:
+	if _closing or not grounded or not _focused or not can_process() or delta <= 0.0 or delta > 0.1:
 		_phase = 0.5
 		return
 	var metres := Vector2(motion.x, motion.z).length()
