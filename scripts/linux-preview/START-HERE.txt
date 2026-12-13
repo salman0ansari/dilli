@@ -20,8 +20,13 @@ You can explore the B Block arcade immediately. Look for the little
 Inner Circle signs under the colonnades. Hold M to see where you are.
 For a free walk to D Block, follow the pavement east around the
 outside of the park. At the blue 3, follow the rose-edged paving
-to the columns. Loop through the arcade and walk back to B Block.
-Gate 3 is exterior scenery only. You can't enter the station.
+to the columns. Gate 3 is exterior scenery only; no station entry.
+Continue around to the two stone roundels at E Block's north end.
+
+For a different walk, leave B Block to the west and follow the park's
+outer curve south. Beyond Radial Road 1, look for F Block's two planted
+seating islands beside Radial Road 7. The short E Block pavement opposite
+is separate from the north walk. These are game routes, not directions.
 The garden extension is a free-roam preview, not a completed mission.
 Central Park and the Rajiv Chowk Gate 1 approach are earned separately.
 
@@ -34,6 +39,7 @@ TO OPEN MORE OF THE MAP
 OPTIONAL THIRD JOB, GARDEN PLANTING AND SOUND
 Launch with any combination of these switches, for example:
 
+    ./Play --late-afternoon
     ./Play --palika-errand --estimated-landscaping --footsteps
 
 --palika-errand  Locks only the garden extension for a third errand.
