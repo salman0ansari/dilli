@@ -18,6 +18,10 @@ Esc        Free the mouse, or quit when the mouse is free
 A WALK WITHOUT JOBS
 You can explore the B Block arcade immediately. Look for the little
 Inner Circle signs under the colonnades. Hold M to see where you are.
+For a free walk to D Block, follow the pavement east around the
+outside of the park. At the blue 3, follow the rose-edged paving
+to the columns. Loop through the arcade and walk back to B Block.
+Gate 3 is exterior scenery only. You can't enter the station.
 The garden extension is a free-roam preview, not a completed mission.
 Central Park and the Rajiv Chowk Gate 1 approach are earned separately.
 
@@ -47,8 +51,9 @@ Launch with any combination of these switches, for example:
 --clear-day      Less haze in the arcade, still hazy across the ring.
 
 SAVES
-Each visit starts at B Block. Your jobs and unlocks persist in this
-preview's own profile, separate from the source game and older previews:
+Each visit starts at B Block. Earlier Connaught previews share this
+profile. The source game and Palika-only preview use separate profiles.
+Your Connaught saves are here:
     $XDG_DATA_HOME/godot/app_userdata/Dilli Connaught Preview/
 The usual base is ~/.local/share. Your two original jobs are saved in
 dilli-progression-v1.txt. Taking the third job adds a .palika-v1 sibling,
