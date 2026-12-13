@@ -105,6 +105,71 @@ impl Frame {
     }
 }
 
+// Original unlit pendant, not a surveyed fitting. Keep the canopy embedded
+// in the soffit and use a closed profile: no floating supports, coplanar
+// decals, emissive materials, extra light nodes or ground obstacles.
+const LANTERN_WIDTH: f32 = 0.44;
+const LANTERN_DROP: f32 = 0.88;
+
+fn lantern(b: &mut Builder, mount: Frame) {
+    let square = |drop: f32, r: f32| {
+        [(-r, -r), (r, -r), (r, r), (-r, r)].map(|(x, z)| mount.at(x, SOFFIT - drop, z))
+    };
+    let metal = 0x343232;
+    let brass = 0xb18b55;
+    let framed_diffuser = None; // A framed diffuser in place of an opaque painted band.
+    let mut upper = square(-0.025, 0.119);
+    b.face(Enamel, metal, [upper[3], upper[2], upper[1], upper[0]]);
+    // A ceiling rose, short stem, hipped cap, tapered body and finial.
+    for (drop, r, paint) in [
+        (0.041, 0.119, Some(metal)),
+        (0.073, 0.074, Some(0x735131)),
+        (0.107, 0.030, Some(brass)),
+        (0.224, 0.030, Some(metal)),
+        (0.256, 0.079, Some(brass)),
+        (0.337, LANTERN_WIDTH * 0.5, Some(0x383941)),
+        (0.367, LANTERN_WIDTH * 0.5, Some(metal)),
+        (0.399, 0.182, Some(brass)),
+        (0.728, 0.152, framed_diffuser),
+        (0.749, 0.156, Some(metal)),
+        (0.771, 0.156, Some(brass)),
+        (0.797, 0.129, Some(metal)),
+        (0.847, 0.051, Some(0xe6d2ac)),
+        (LANTERN_DROP, 0.030, Some(brass)),
+    ] {
+        let lower = square(drop, r);
+        for i in 0..4 {
+            let j = (i + 1) % 4;
+            let side = [upper[i], upper[j], lower[j], lower[i]];
+            if let Some(tint) = paint {
+                b.face(Enamel, tint, side);
+                continue;
+            }
+            // A shallow reveal, wide enough to survive the compressed
+            // district import. Its outer edge is shared by both rims.
+            let pane = |rim: [V; 4], u: f32| rim[i] + (rim[j] - rim[i]) * u;
+            let high = square(0.427, 0.169);
+            let low = square(0.699, 0.141);
+            let glass = [
+                pane(high, 0.108),
+                pane(high, 0.892),
+                pane(low, 0.892),
+                pane(low, 0.108),
+            ];
+            for k in 0..4 {
+                let n = (k + 1) % 4;
+                b.face(Enamel, metal, [side[k], side[n], glass[n], glass[k]]);
+            }
+            // A little warm shade below the cap, still entirely unlit.
+            let start = b.batches[Enamel as usize].colors.len();
+            b.face(Enamel, 0xfff4dd, glass);
+            b.batches[Enamel as usize].colors[start..start + 2].fill(linear(0xd6b68a));
+        }
+        upper = lower;
+    }
+    b.face(Enamel, metal, upper);
+}
+
 fn shaft(b: &mut Builder, frame: Frame) {
     let at = |y| frame.p + V::Y * y;
     let ring = |b: &mut Builder, y: f32, h: f32, r: f32, tint: u32| {
@@ -401,6 +466,7 @@ pub(super) fn arcade_detail(
     } else {
         (length / 2.34).round().max(2.) as u32
     };
+    let mut pendants = Vec::new();
     let mut dice = Dice(if label == Some("A Block") {
         8_478_230
     } else {
@@ -428,6 +494,18 @@ pub(super) fn arcade_detail(
             > 0.01
         {
             b.face(Plaster, 0xeae7df, underside);
+            // Dress only a short sample of the B Block approach. These are
+            // illustrative ceiling centres, not mapped point features or a
+            // claim about the actual spacing in either arcade.
+            if label == Some("B Block")
+                && (1..=7).contains(&idx)
+                && len > 4.
+                && (na - nc).length() < 0.5
+            {
+                let p = (a + c + behind_a + behind_c) * 0.25;
+                lantern(b, Frame { p, normal });
+                pendants.push(xz(p));
+            }
         }
         for (from, to, h, col, mat) in [
             (-WALKWAY, 4.35, FLOOR, 0xf1eee8, Pavers),
@@ -598,10 +676,49 @@ pub(super) fn arcade_detail(
         let look = arc.sample(length * 0.215).at(0., 3.10, 3.45);
         scene.camera = Some((eye.array(), look.array()));
     }
-    json!({"method":"fitted_to_source_rim","arc_length_m":length,"columns":columns,
+    let mut detail = json!({"method":"fitted_to_source_rim","arc_length_m":length,"columns":columns,
         "setback_m":WALKWAY,"soffit_m":SOFFIT,"dimensions":"estimated","positions":"arc-length interpolation",
         "references":if label.is_some() {vec![
         if label==Some("B Block"){"https://commons.wikimedia.org/wiki/File:Connaught_Place,_B_Block_at_night,_Delhi.jpg"} else {"https://duac.org.in/Upload/City%20Level%20Studies/Transport%20studies/653965875707532.pdf#page=31"},
         "https://www.hindustantimes.com/cities/delhi-news/delhiwale-a-column-of-cp-columns-part-ii-101758736705150.html"
-        ]}else{Vec::new()}})
+        ]}else{Vec::new()}});
+    if !pendants.is_empty() {
+        detail["pendants"] = json!({
+            "kind":"unlit_arcade_lantern",
+            "placement":"illustrative",
+            "dimensions":"illustrative",
+            "centres_xz_m":pendants,
+            "width_m":LANTERN_WIDTH,
+            "drop_m":LANTERN_DROP,
+            "clearance_m":SOFFIT-LANTERN_DROP-FLOOR
+        });
+    }
+    detail
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pendant_reaches_soffit_without_blocking_the_arcade() {
+        let mut b = Builder::new();
+        lantern(
+            &mut b,
+            Frame {
+                p: V(0., 0., 0.),
+                normal: V::Z,
+            },
+        );
+        let vertices = &b.batches[Enamel as usize].positions;
+        assert!(b.obstacles.is_empty());
+        let bottom = vertices.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
+        assert!((bottom - (SOFFIT - LANTERN_DROP)).abs() < 0.0001);
+        assert!(vertices.iter().any(|p| p[1] > SOFFIT));
+        assert!(vertices.iter().all(|p| {
+            p[1] >= SOFFIT - LANTERN_DROP
+                && p[1] - FLOOR > 3.4
+                && p[0].abs().max(p[2].abs()) <= LANTERN_WIDTH * 0.5
+        }));
+    }
 }

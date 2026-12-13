@@ -48,3 +48,21 @@ distance. The changes stay inside the textile displays in the matched
 native walk; other window treatments are unchanged.
 
 ![Varied garment displays during a walk through the arcade](screenshots/connaught-place-arcade-garments.webp)
+
+## Arcade lanterns
+
+Seven unlit pendant lanterns dress a short stretch near the B Block arrival.
+Their positions, size and spacing are illustrative, not a survey. The shape
+is original and does not imply these are the fittings at this particular site.
+Two references show hanging lanterns elsewhere along the colonnade:
+[Arjuncm3, F Block, 2013](https://commons.wikimedia.org/wiki/File:Colonnade_of_f_block.JPG)
+and [ADARSH23456789, Inner Circle, 2026](https://commons.wikimedia.org/wiki/File:Corridor_at_Connaught_Place_at_night,_New_Delhi.jpg).
+They are visual references only. Neither photograph ships with the game.
+
+The lanterns are part of the existing enamel mesh. They add no real lights,
+physics bodies, or materials. The illustrative width is 0.44 m, with a drop of
+0.88 m from the soffit. The lowest point is 3.472 m above the fitted floor.
+The sidecar records their centers in metres under the B Block fitting run,
+separately from mapped public fixtures.
+
+![Illustrative hanging lanterns in the B Block arcade](screenshots/connaught-place-arcade-lanterns.webp)
