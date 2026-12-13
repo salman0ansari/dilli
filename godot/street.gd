@@ -75,6 +75,8 @@ func _ready() -> void:
 			else:
 				start_walker(Vector3(42.8, 0.08, 55.25))
 			remap_surfaces(exposed)
+			if user_args.has("--late-afternoon") and not mapped_data.is_empty():
+				load("res://late_afternoon.gd").install(self, exposed, display_glass)
 		else:
 			build_fallback_street()
 			start_walker(Vector3(42.8, 0.08, 55.25))
