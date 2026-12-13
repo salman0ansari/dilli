@@ -75,3 +75,52 @@ no shadows), then culled. Foliage uses depth-writing alpha cutouts, radial
 shading normals and a small breeze. The trunk stays still. Size, rotation and
 shape are seeded by the coordinates, so filtering inferred sites does not
 change mapped trees.
+
+## Central Park entrance
+
+On the prepared ring map, launch with `-- --estimated-landscaping` to see
+the planted walk. After Noor's errand, follow the path into Central Park
+and turn back toward the arcade. No second job is needed. Without this
+option the original lawn remains, with no new garden meshes.
+
+**What is documented.** The [NDMC environment profile, chapter 4, printed
+p. 4-19](https://www.ndmc.gov.in/departments/Departments/Project/Report%20NDMC.pdf#page=78)
+describes Central Park's redeveloped lawn and shrubs and records bottlebrush
+among the plantings. This historical account does **not** locate individual
+plants or establish today's conditions. The
+[Australian National Botanic Gardens](https://www.anbg.gov.au/callistemon/callistemon.html)
+describe the filaments surrounding a bottlebrush spike. The game models
+them with original geometry, not photographs or imported botanical art.
+
+**What is fitted.** The [OSM ring excerpt](../data/connaught-place/README.md)
+supplies the park (way 164675825) and surface footway (way 80499787),
+© OpenStreetMap contributors, ODbL. The opening is the game's intersection
+with the park ring, not a surveyed gate. The two short beds, flowering
+habit, ground cover, soil, wear, and colour are illustrative. No exact
+species, season or present-day arrangement is implied. The layer checks
+the park outline, projection, fitted gate, path width, and inner endpoint.
+If these change, review the fit instead of moving the beds blindly.
+
+Four instanced mesh groups share a material. Only nearby views render
+the complete 38 shrubs and 172 low tufts. These are soft scenery without
+colliders. The shader mixes two orientations of the existing grass colour
+and adds root beds directly on the lawn. It preserves the original normal,
+occlusion and roughness samples. No new bakes or runtime downloads.
+
+In the prepared game, check both modes from the repository root:
+
+```sh
+for mode in normal planted; do
+  qa="$(mktemp -d)"
+  set --
+  if [ "$mode" = planted ]; then set -- --estimated-landscaping; fi
+  XDG_DATA_HOME="$qa/data" XDG_CONFIG_HOME="$qa/config" XDG_CACHE_HOME="$qa/cache" \
+    godot --headless --path godot --script res://tests/park_borders.gd -- "$@" || exit 1
+done
+```
+
+The probe checks the placement, rejected map changes, vertex and draw limits,
+and the stock material when disabled. Run the normal
+[mission walkthrough](README.md#check-the-walk-and-progression) in an empty
+profile, optionally appending `-- --estimated-landscaping`, to verify gates,
+handoffs and free revisits.
