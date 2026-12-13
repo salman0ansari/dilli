@@ -163,6 +163,7 @@ PYTHON
 )
 
 install -m644 data/connaught-place/{ring-excerpt.json,flagpole.json,palika-steps.json} godot/assets/connaught-place.json "$dest/map-data/"
+install -m644 godot/assets/central-park-theatre.tres "$dest/map-data/"
 install -m644 crates/dilli-streets/art/wayfinding/NOTICE.txt "$dest/notices/Gate-1-Noto.txt"
 install -m644 "$docs/COPYRIGHT-library.html" "$dest/notices/Rust-standard-library.html"
 install -m644 "$docs/licenses/MIT.txt" "$dest/notices/Rust-MIT.txt"

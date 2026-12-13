@@ -67,8 +67,9 @@ No station or shop interiors, market entrance or pedestrian model.
 Map data © OpenStreetMap contributors, ODbL 1.0
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
-map-data includes the ring excerpt, flagpole, Palika steps supplement
-and derived map JSON. The data licence applies to those map databases
+map-data includes the ring excerpt, flagpole, Palika steps supplement,
+Central Park amphitheatre outlines (central-park-theatre.tres) and
+derived map JSON. The data licence applies to those map databases
 separately from the application and artwork. Engine, font and Rust
 notices are in notices/.
 

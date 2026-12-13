@@ -139,6 +139,10 @@ Look back from the A Block forecourt to see the
 After the park unlock, from the normal walking camera. Native Godot Forward+
 with `--estimated-landscaping --msaa4`, not a photograph or a survey.
 
+Follow the inner park path to the [open-air amphitheatre](../docs/central-park-theatre.md).
+Walk in through one aisle, cross the stage and return through the other.
+The two map outlines are public data; the stonework and tier heights are fitted.
+
 [See the in-game Gate 1 exterior after unlocking it](../docs/screenshots/rajiv-chowk-gate-1.webp).
 The bilingual sign is fitted wayfinding for the recreation. No station interior
 or current real-world access is implied.
