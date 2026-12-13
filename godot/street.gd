@@ -13,6 +13,7 @@ var pocket_map: Control
 var mapped_data: Dictionary = {}
 var camera: Camera3D
 var walker: CharacterBody3D
+var footsteps: AudioStreamPlayer
 var captured: bool = false
 var pitch: float = 0.0
 var scene_name: String = "MATERIAL TEST — not a mapped Delhi block"
@@ -90,6 +91,9 @@ func _ready() -> void:
 		missions = MissionWalk.new()
 		add_child(missions)
 		missions.attach(mapped_data, walker, hud)
+		if user_args.has("--footsteps"):
+			footsteps = load("res://footsteps.gd").new() as AudioStreamPlayer
+			add_child(footsteps)
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 	print("DILLI_RENDER_READY")
@@ -555,3 +559,5 @@ func move_player() -> void:
 		if not missions.allow_walk(before, walker.global_position):
 			walker.global_position = Vector3(before.x, walker.global_position.y, before.z)
 		missions.present()
+	if footsteps != null:
+		footsteps.travel(walker.global_position - before, walker.is_on_floor(), get_physics_process_delta_time())
