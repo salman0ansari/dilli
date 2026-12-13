@@ -21,6 +21,7 @@ var display_glass := ShaderMaterial.new()
 var estimated_landscaping := false
 var illustrative_parking := false
 var illustrative_sky := false
+var illustrative_walker := false
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -74,6 +75,15 @@ func _ready() -> void:
 		build_fallback_street()
 		start_walker(Vector3(42.8, 0.08, 55.25))
 
+	# A visual-only developer preview. No model, script or route load by default.
+	if user_args.has("--illustrative-walker") and not mapped_data.is_empty():
+		var extra := load("res://background_walk.gd").new() as Node3D
+		if extra.prepare():
+			add_child(extra)
+			illustrative_walker = true
+		else:
+			extra.free()
+
 	var hud := show_credit()
 	if not mapped_data.is_empty():
 		missions = MissionWalk.new()
@@ -104,6 +114,8 @@ func show_credit() -> CanvasLayer:
 			label.text += " / illustrative sky"
 		if mapped_surfaces.has("glass"):
 			label.text += " / illustrative glazing"
+		if illustrative_walker:
+			label.text += " / illustrative pedestrian"
 	hud.add_child(label)
 	add_child(hud)
 	label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)

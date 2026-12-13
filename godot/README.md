@@ -107,3 +107,5 @@ checks both gates, interacts through the game input handler, and reloads the sav
 state. It should end with `DILLI_TEST_MAPPED_MISSION_ROUTE_OK`.
 
 [Maps, material rights, and accuracy limits](../docs/real-world-source.md)
+
+For the separate opt-in background actor, see [the local pedestrian preview](PEDESTRIAN.md).
