@@ -100,6 +100,8 @@ For a walk before either errand, follow the park's outer pavement east
 to [D Block and the Gate 3 exterior](../docs/d-block.md). The four raised
 steps and blue number box are scenery, not another usable Metro gate.
 The rose-edged paving curves past a bollard towards the colonnade.
+Continue around the [E Block corner](../docs/e-block.md) to the first
+deep setback. Look for the pair of stone roundels on the outdoor turn.
 
 Tree positions default to mapped OpenStreetMap points; meshes, species and
 dimensions are illustrative. To enable separately labeled inferred landscaping,
