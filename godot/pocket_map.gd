@@ -5,6 +5,8 @@ const Handbill = preload("res://handbill.gd")
 const Overlook := preload("res://charkha_overlook.gd")
 const MiddleCircle := preload("res://middle_circle_loop.gd")
 const MIDDLE_INK := Color("226776")
+const Mohan := preload("res://mohan_singh_overlook.gd")
+const MOHAN_INK := Color("7b522a")
 const Walks := preload("res://pocket_walks.gd")
 const EAST_INK := Color("006a59")
 const WEST_INK := Color("854274")
@@ -34,6 +36,7 @@ var _has_terrace := false
 var _notch := PackedVector2Array()
 var _spur := PackedVector2Array()
 var _middle: MiddleCircle
+var _mohan: Mohan
 var _outline_game := PackedVector2Array()
 var _terrace_state := ""
 var _bill_at := NO_POINT
@@ -109,6 +112,7 @@ func attach(data: Dictionary, body: CharacterBody3D, jobs: Node3D) -> void:
 	_places.append(_point(data.get("approaches", {}).get(GATE, {}).get("at")))
 	_read_terrace(data)
 	_middle = body.get_parent().get_node_or_null("MiddleCircleLoop") as MiddleCircle
+	_mohan = body.get_parent().get_node_or_null("CharkhaOverlook/MohanSinghOverlook") as Mohan
 	_places.append(flag)
 
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -279,6 +283,8 @@ func _scale() -> float:
 	var side := maxf(_bounds.size.x, _bounds.size.y)
 	if not _spur.is_empty():
 		side = maxf(side, 2.0 * (_bounds.get_center().x - 23.0))
+	if is_instance_valid(_mohan):
+		side = maxf(side, 2.0 * (_bounds.get_center().x - Mohan.CAP.x + 2.0))
 	return (_paper.size.x - 24.0) / side
 
 func _project(p: Vector2) -> Vector2:
@@ -322,6 +328,13 @@ func _draw_plan() -> void:
 		_paper.draw_circle(view, 2.5, MIDDLE_INK, true, -1.0, true)
 		var font := get_theme_default_font()
 		_paper.draw_string(font, view + Vector2(6.0, 4.0), "G Block", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, INK)
+	if is_instance_valid(_mohan):
+		_trace(Mohan.LINE.slice(0, -1) + [Mohan.VIEW], MOHAN_INK)
+		var point := _project(Mohan.VIEW)
+		_paper.draw_circle(point, 3.1, MOHAN_INK, true, -1.0, true)
+		var view_font := get_theme_default_font()
+		_paper.draw_string(view_font, point + Vector2(6.0, -5.0), "Mohan Singh Place view",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 10, INK)
 	_paper.draw_rect(area.grow(-0.5), Color("8d978d"), false, 1.0)
 
 func _trace(points: Array, ink: Color) -> void:
@@ -355,6 +368,11 @@ func _draw_limits(area: Rect2) -> void:
 		for p in _spur:
 			path.append(_project(p))
 		_paper.draw_colored_polygon(path, GROUND)
+	if is_instance_valid(_mohan):
+		var branch := PackedVector2Array()
+		for p in _mohan.outline:
+			branch.append(_project(p))
+		_paper.draw_colored_polygon(branch, GROUND)
 	if is_instance_valid(_middle):
 		var tile := PackedVector2Array()
 		for p in _middle.outline:

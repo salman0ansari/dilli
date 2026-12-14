@@ -2,6 +2,7 @@ extends RefCounted
 ## Mission-only advice. The host still owns input, collision and progression.
 ## No graph, scene scan or worker is started until an accepted errand asks.
 const Overlook := preload("res://charkha_overlook.gd")
+const Mohan := preload("res://mohan_singh_overlook.gd")
 const Grid := preload("res://walk_grid.gd")
 const MiddleCircle := preload("res://middle_circle_loop.gd")
 const MAX_REJOIN_POINTS := 512
@@ -17,6 +18,7 @@ var _failed := -1
 var _watched: Array[Watch] = []
 var _spur_rim := PackedVector2Array()
 var _middle: MiddleCircle
+var _mohan: Mohan
 var _middle_props: Array[Grid.Box] = []
 var _spur_props: Array[Grid.Box] = []
 var _checked_frame := -100
@@ -104,6 +106,7 @@ func _start() -> void:
 	_middle_props.clear()
 	_middle = _world.get_node_or_null("MiddleCircleLoop") as MiddleCircle
 	var spur := _world.get_node_or_null("CharkhaOverlook")
+	_mohan = _world.get_node_or_null("CharkhaOverlook/MohanSinghOverlook") as Mohan
 	_spur_rim = Overlook.Regal.outline(Overlook.outline()) if spur else PackedVector2Array()
 	_watch_cursor = 0
 	_checked_frame = -100
@@ -198,6 +201,29 @@ func _on_spur(p: Vector2) -> bool:
 func _on_middle(p: Vector2) -> bool:
 	return is_instance_valid(_middle) and _middle.contains(p)
 
+func _on_mohan(p: Vector2) -> bool:
+	return is_instance_valid(_mohan) and _mohan.contains(p)
+
+func _regal_path(p: Vector2, goal: Vector2) -> PackedVector2Array:
+	var back := Overlook.Regal.home(p, Overlook.outline())
+	var path := _rejoin_route(goal)
+	for i in range(back.size() - 1, -1, -1):
+		if path.is_empty() or not _model._connector(back[i], path[0], _spur_props):
+			return PackedVector2Array()
+		path.insert(0, back[i])
+	return path
+
+func _mohan_path(p: Vector2, goal: Vector2) -> PackedVector2Array:
+	var back := _mohan.return_to_regal(p)
+	var tail := _regal_path(Mohan.FORK, goal)
+	if back.is_empty() or tail.is_empty() or back[-1].distance_to(Mohan.FORK) > 0.005:
+		return PackedVector2Array()
+	# Neither a diagonal through the square nor a new route through a gate.
+	for i in range(1, back.size()):
+		if not _model._connector(back[i - 1], back[i], _spur_props):
+			return PackedVector2Array()
+	return back + tail.slice(1)
+
 func _middle_path(p: Vector2, goal: Vector2) -> PackedVector2Array:
 	var best := PackedVector2Array()
 	var shortest := INF
@@ -248,14 +274,10 @@ func _plan(p: Vector2, goal: Vector2) -> void:
 	# its straight reach before asking the grid for the rest of the job.
 	if _on_middle(p):
 		_path = _middle_path(p, goal)
+	elif _on_mohan(p):
+		_path = _mohan_path(p, goal)
 	elif _on_spur(p):
-		var back := Overlook.Regal.home(p, Overlook.outline())
-		_path = _rejoin_route(goal)
-		for i in range(back.size()-1, -1, -1):
-			if _path.is_empty() or not _model._connector(back[i], _path[0], _spur_props):
-				_path.clear()
-				break
-			_path.insert(0, back[i])
+		_path = _regal_path(p, goal)
 	else:
 		_path = _model.route(p, goal)
 	_remaining.resize(_path.size())
@@ -265,6 +287,8 @@ func _plan(p: Vector2, goal: Vector2) -> void:
 		_remaining[i] = _remaining[i + 1] + _path[i].distance_to(_path[i + 1])
 
 func _ordinary_leg(p: Vector2, ahead: Vector2) -> bool:
+	if _on_mohan(p) or _on_mohan(ahead):
+		return _model._connector(p, ahead, _spur_props)
 	if _on_middle(p) or _on_middle(ahead):
 		return _model._connector(p, ahead, _middle_props)
 	return _model.line(p, ahead, false)

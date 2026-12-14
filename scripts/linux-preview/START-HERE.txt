@@ -53,6 +53,9 @@ Launch with any combination of these switches, for example:
 --middle-circle  Opt-in A/G Block Middle Circle exterior loop.
                  Hold M and look for the blue-green G Block trace.
                  No extra job or change to the original gates.
+--mohan-overlook Opt-in outdoor Mohan Singh Place view from the Regal walk.
+                 Hold M for the brown branch. Turn back the same way.
+                 There is no market entrance, errand, or new unlock.
 --estimated-landscaping  Adds illustrative trees and the two low
                          bottlebrush borders along the Central Park path.
 --footsteps      Synthesized footsteps while you walk or run.

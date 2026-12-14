@@ -69,7 +69,7 @@ func install(street: Node3D, data: Dictionary) -> bool:
 	# rest of the old rectangular ground plane are not moved or resized.
 	_box_shape(root, SEAM + along * 12.2, along, Vector3(25.4, 0.4, 2.1), -0.2)
 	_exterior(root, street.mapped_surfaces)
-	Regal.new().install(root, rim, street.mapped_surfaces)
+	Regal.new().install(root, rim, street.mapped_surfaces, OS.get_cmdline_user_args().has("--mohan-overlook"))
 	street.add_child(root)
 	return true
 

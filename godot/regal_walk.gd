@@ -3,6 +3,7 @@ extends "res://palika_stone.gd"
 ## X east, Z south, metres. Map geometry © OpenStreetMap contributors,
 ## ODbL 1.0; reconstructed widening and source limits: docs/regal-outer-circle.md
 ## and docs/jeevan-bharati.md.
+const Mohan := preload("res://mohan_singh_overlook.gd")
 const HALF := 0.78
 const END_PAD := 1.05
 const VISTA := Vector2(64.095690, 47.831665)
@@ -57,10 +58,16 @@ static func outline(mouth: PackedVector2Array) -> PackedVector2Array:
 	pair[1].reverse()
 	return PackedVector2Array([mouth[0]]) + pair[0] + pair[1] + PackedVector2Array([mouth[-1]])
 
-func install(body: StaticBody3D, mouth: PackedVector2Array, surfaces: Dictionary) -> void:
+func install(body: StaticBody3D, mouth: PackedVector2Array, surfaces: Dictionary, preview_mohan := false) -> void:
 	var pair := sides(mouth)
 	var road := pair[0]
 	var bank := pair[1]
+	var mohan: Mohan = null
+	if preview_mohan:
+		mohan = Mohan.new()
+		if not mohan.prepare(road, surfaces):
+			mohan.free()
+			mohan = null
 	var pavers := SurfaceTool.new()
 	var kerb := SurfaceTool.new()
 	var fallback := StandardMaterial3D.new()
@@ -70,8 +77,14 @@ func install(body: StaticBody3D, mouth: PackedVector2Array, surfaces: Dictionary
 	pavers.set_material(surfaces.get("pavers", fallback))
 	kerb.set_material(surfaces.get("concrete", fallback))
 	for i in range(1, road.size()):
-		for side in pair:
-			_limit(body, kerb, side[i-1], side[i])
+		for side_index in pair.size():
+			var side := pair[side_index]
+			if side_index != 0 or mohan == null or i < Mohan.ENTRY_LEG or i > Mohan.EXIT_LEG:
+				_limit(body, kerb, side[i - 1], side[i])
+			elif i == Mohan.ENTRY_LEG:
+				_limit(body, kerb, side[i - 1], Mohan.OPEN_A)
+			elif i == Mohan.EXIT_LEG:
+				_limit(body, kerb, Mohan.OPEN_B, side[i])
 		var a := (road[i-1] + bank[i-1]) * 0.5
 		var b := (road[i] + bank[i]) * 0.5
 		_panel(body, a, b, Vector3(a.distance_to(b) + 1.16, 0.4, 2.05), -0.2)
@@ -89,6 +102,8 @@ func install(body: StaticBody3D, mouth: PackedVector2Array, surfaces: Dictionary
 	paving.mesh = mesh
 	body.add_child(paving)
 	preload("res://regal_portico.gd").new().install(body, surfaces)
+	if mohan != null:
+		body.add_child(mohan)
 
 func _xyz(p: Vector2, y := 0.036) -> Vector3:
 	return Vector3(p.x, y, p.y)
