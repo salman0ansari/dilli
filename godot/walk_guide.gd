@@ -3,6 +3,7 @@ extends RefCounted
 ## No graph, scene scan or worker is started until an accepted errand asks.
 const Overlook := preload("res://charkha_overlook.gd")
 const Grid := preload("res://walk_grid.gd")
+const MAX_REJOIN_POINTS := 512
 var _world: Node3D
 var _data: Dictionary
 var _zones: Dictionary
@@ -23,6 +24,13 @@ var _cursor := 1
 var _last_pos := Vector2.INF
 var _last_goal := Vector2.INF
 var _last_access := -1
+# Keep only the grid leg from the fixed handoff. Never reuse a player's
+# actual approach to that handoff or the resulting compound hint.
+var _rejoin_model: Grid
+var _rejoin_generation := -1
+var _rejoin_goal := Vector2.INF
+var _rejoin_access := -1
+var _rejoin_tail := PackedVector2Array()
 var build_count := 0
 var plan_count := 0
 
@@ -60,13 +68,19 @@ func _geometry_changed(node: Node) -> void:
 	if node is CollisionShape3D:
 		invalidate()
 
+func _clear_rejoin() -> void:
+	_rejoin_model = null
+	_rejoin_tail.clear()
+
 func invalidate() -> void:
 	_requested += 1
+	_clear_rejoin()
 	_model = null
 	_path.clear()
 	_last_goal = Vector2.INF
 
 func shutdown() -> void:
+	_clear_rejoin()
 	if _thread.is_started():
 		_thread.wait_to_finish()
 	_candidate = null
@@ -170,6 +184,23 @@ func pending() -> bool:
 func _on_spur(p: Vector2) -> bool:
 	return not _spur_rim.is_empty() and Geometry2D.is_point_in_polygon(p, _spur_rim)
 
+func _rejoin_route(goal: Vector2) -> PackedVector2Array:
+	# The worker publishes a fresh grid after a geometry invalidation.
+	# Between publications its only mutable routing input is gate access.
+	if (_rejoin_model == _model and _rejoin_generation == _requested
+			and _rejoin_goal == goal and _rejoin_access == _model.access):
+		return _rejoin_tail.duplicate()
+	_clear_rejoin()
+	var tail := _model.route(Overlook.REJOIN, goal)
+	# Missing/degenerate routes and unusually large results are not cached.
+	if tail.size() >= 2 and tail.size() <= MAX_REJOIN_POINTS:
+		_rejoin_model = _model
+		_rejoin_generation = _requested
+		_rejoin_goal = goal
+		_rejoin_access = _model.access
+		_rejoin_tail = tail.duplicate()
+	return tail
+
 func _plan(p: Vector2, goal: Vector2) -> void:
 	plan_count += 1
 	_cursor = 1
@@ -180,7 +211,7 @@ func _plan(p: Vector2, goal: Vector2) -> void:
 	# its straight reach before asking the grid for the rest of the job.
 	if _on_spur(p):
 		var back := Overlook.Regal.home(p, Overlook.outline())
-		_path = _model.route(Overlook.REJOIN, goal)
+		_path = _rejoin_route(goal)
 		for i in range(back.size()-1, -1, -1):
 			if _path.is_empty() or not _model._connector(back[i], _path[0], _spur_props):
 				_path.clear()
@@ -199,6 +230,7 @@ func hint(p: Vector2, goal: Vector2, park_open: bool, metro_open: bool, terrace_
 		return {}
 	_model.set_access(park_open, metro_open, terrace_open)
 	if _last_goal != goal or _last_access != _model.access:
+		_clear_rejoin()
 		_plan(p, goal)
 	elif _path.size() < 2:
 		if p.distance_to(_last_pos) > 1.0:
