@@ -17,6 +17,39 @@ const STONE := Color("b2a68e")
 const IRON := Color("353938")
 const SEAM := Color("4e4b43")
 const INSIDE := Color("181c20")
+const ROOF_FOOT := 13.936
+const ROOF_HEAD := 14.574
+const ROOF_FRONT := 1.58
+const ROOF_BACK := 1.34
+const ROOF_SLOTS := [Vector2(-5.50, -1.0), Vector2(1.0, 5.50)]
+# Hand-drawn section outlines in a unit cap height, not a copied font or
+# tracing. A and R include genuine counters (their second contour).
+const STENCIL := {
+	"R": [[Vector2(0, 0), Vector2(0.24, 0), Vector2(0.24, 0.38), Vector2(0.41, 0.38),
+		Vector2(0.72, 0), Vector2(1, 0), Vector2(0.68, 0.44), Vector2(0.82, 0.50),
+		Vector2(0.94, 0.63), Vector2(0.94, 0.82), Vector2(0.84, 0.94), Vector2(0.70, 1), Vector2(0, 1)],
+		[Vector2(0.24, 0.59), Vector2(0.61, 0.59), Vector2(0.71, 0.66), Vector2(0.71, 0.77),
+			Vector2(0.59, 0.82), Vector2(0.24, 0.82)]],
+	"E": [[Vector2(0, 0), Vector2(1, 0), Vector2(1, 0.22), Vector2(0.23, 0.22),
+		Vector2(0.23, 0.42), Vector2(0.77, 0.42), Vector2(0.77, 0.60), Vector2(0.23, 0.60),
+		Vector2(0.23, 0.78), Vector2(1, 0.78), Vector2(1, 1), Vector2(0, 1)]],
+	"G": [[Vector2(0.31, 0), Vector2(0.76, 0), Vector2(0.93, 0.12), Vector2(1, 0.29),
+		Vector2(1, 0.55), Vector2(0.53, 0.55), Vector2(0.53, 0.36), Vector2(0.77, 0.36),
+		Vector2(0.77, 0.29), Vector2(0.69, 0.18), Vector2(0.38, 0.18), Vector2(0.24, 0.30),
+		Vector2(0.24, 0.68), Vector2(0.37, 0.81), Vector2(0.71, 0.81), Vector2(0.82, 0.72),
+		Vector2(0.97, 0.85), Vector2(0.79, 1), Vector2(0.30, 1), Vector2(0.11, 0.87),
+		Vector2(0, 0.72), Vector2(0, 0.28), Vector2(0.10, 0.12)]],
+	"A": [[Vector2(0, 0), Vector2(0.235, 0), Vector2(0.295, 0.245), Vector2(0.705, 0.245),
+		Vector2(0.765, 0), Vector2(1, 0), Vector2(0.625, 1), Vector2(0.375, 1)],
+		[Vector2(0.365, 0.435), Vector2(0.635, 0.435), Vector2(0.50, 0.83)]],
+	"L": [[Vector2(0, 0), Vector2(1, 0), Vector2(1, 0.22), Vector2(0.23, 0.22), Vector2(0.23, 1), Vector2(0, 1)]],
+	"T": [[Vector2(0.38, 0), Vector2(0.62, 0), Vector2(0.62, 0.78), Vector2(1, 0.78),
+		Vector2(1, 1), Vector2(0, 1), Vector2(0, 0.78), Vector2(0.38, 0.78)]],
+	"H": [[Vector2(0, 0), Vector2(0.23, 0), Vector2(0.23, 0.40), Vector2(0.77, 0.40),
+		Vector2(0.77, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0.77, 1), Vector2(0.77, 0.62),
+		Vector2(0.23, 0.62), Vector2(0.23, 1), Vector2(0, 1)]],
+}
+
 var plaster := SurfaceTool.new()
 var metal := SurfaceTool.new()
 
@@ -204,7 +237,83 @@ func _cornice() -> void:
 	_band(0, 13.41, WIDTH, 0.14, 1.70, CHALK)
 	_band(0, 13.57, WIDTH, 0.20, 1.56, SILL)
 	_band(0, 13.72, WIDTH, 0.13, 1.72, CHALK)
-	# Slightly set-back, broken parapet, no rooftop adverts or flags.
-	_box(plaster, STUCCO, Vector3(0, 13.98, -0.36), Vector3(20.4, 0.79, 1.30))
-	for i in 7:
-		_box(plaster, SILL, Vector3((i-3)*3.24, 14.48, -0.34), Vector3(0.46, 0.32, 1.32))
+	_parapet()
+
+func _parapet() -> void:
+	# The 2008 façade photo shows two unglazed openings with solid letters
+	# between the sill and coping. Playtest proportions, not measured work.
+	_roof_bar(-10.2, 10.2, 13.775, 13.94, 1.08, 1.64, SILL)
+	_roof_bar(-10.2, 10.2, 14.57, 14.68, 1.30, 1.62, CHALK)
+	_roof_bar(-10.2, -5.5, ROOF_FOOT, ROOF_HEAD, ROOF_BACK, ROOF_FRONT, STUCCO)
+	_roof_bar(-1.0, 1.0, ROOF_FOOT, ROOF_HEAD, ROOF_BACK, ROOF_FRONT, STUCCO)
+	_roof_bar(5.5, 10.2, ROOF_FOOT, ROOF_HEAD, ROOF_BACK, ROOF_FRONT, STUCCO)
+	var words := ["REGAL", "THEATRE"]
+	for i in words.size():
+		var word: String = words[i]
+		var slot: Vector2 = ROOF_SLOTS[i]
+		var gap := 0.15
+		var width := (slot.y - slot.x - 0.32 - (word.length() - 1) * gap) / word.length()
+		for j in word.length():
+			_roof_glyph(STENCIL[word[j]], slot.x + 0.16 + (width + gap) * j, width)
+
+func _roof_bar(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, tint: Color) -> void:
+	_box(plaster, tint, Vector3(x0 + x1, y0 + y1, z0 + z1) * 0.5,
+		Vector3(x1 - x0, y1 - y0, z1 - z0))
+
+func _roof_glyph(profiles: Array, x: float, width: float) -> void:
+	var levels := PackedFloat32Array()
+	var edges: Array[Vector4] = []
+	for i in profiles.size():
+		var loop := PackedVector2Array(profiles[i])
+		var area := 0.0
+		for j in loop.size():
+			area += loop[j].cross(loop[(j + 1) % loop.size()])
+		if (area > 0.0) != (i == 0):
+			loop.reverse()
+		for j in loop.size():
+			var a := _roof_point(loop[j], x, width)
+			var b := _roof_point(loop[(j + 1) % loop.size()], x, width)
+			if not levels.has(a.y):
+				levels.append(a.y)
+			if a.y != b.y:
+				edges.append(Vector4(a.x, a.y, b.x, b.y))
+			_quad(plaster, SILL, Vector3(a.x, a.y, ROOF_FRONT), Vector3(a.x, a.y, ROOF_BACK),
+				Vector3(b.x, b.y, ROOF_BACK), Vector3(b.x, b.y, ROOF_FRONT))
+
+	# Between successive corner heights every contour edge is linear. Pair
+	# crossings left to right to fill only stone, not counters/interstices.
+	levels.sort()
+	for i in range(1, levels.size()):
+		var y0 := levels[i - 1]
+		var y1 := levels[i]
+		var hits: Array[Vector3] = []
+		for edge in edges:
+			if minf(edge.y, edge.w) > y0 or maxf(edge.y, edge.w) < y1:
+				continue
+			var left := lerpf(edge.x, edge.z, inverse_lerp(edge.y, edge.w, y0))
+			var right := lerpf(edge.x, edge.z, inverse_lerp(edge.y, edge.w, y1))
+			hits.append(Vector3((left + right) * 0.5, left, right))
+		hits.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.x < b.x)
+		for j in range(0, hits.size(), 2):
+			var a := Vector2(hits[j].y, y0)
+			var b := Vector2(hits[j + 1].y, y0)
+			var c := Vector2(hits[j + 1].z, y1)
+			var d := Vector2(hits[j].z, y1)
+			_roof_triangle(a, c, b, ROOF_FRONT)
+			_roof_triangle(a, d, c, ROOF_FRONT)
+			_roof_triangle(a, b, c, ROOF_BACK)
+			_roof_triangle(a, c, d, ROOF_BACK)
+
+func _roof_point(p: Vector2, x: float, width: float) -> Vector2:
+	return Vector2(x + width * p.x, lerpf(ROOF_FOOT, ROOF_HEAD, p.y))
+
+func _roof_triangle(a: Vector2, b: Vector2, c: Vector2, z: float) -> void:
+	if absf((b - a).cross(c - a)) < 0.000001:
+		return
+	var outward := Vector3.BACK if z == ROOF_FRONT else Vector3.FORWARD
+	plaster.set_normal(outward)
+	plaster.set_tangent(Plane(Vector3.RIGHT, -outward.z))
+	plaster.set_color(STUCCO.srgb_to_linear())
+	for p: Vector2 in [a, b, c]:
+		plaster.set_uv(Vector2(p.x, -p.y) / 2.4)
+		plaster.add_vertex(Vector3(p.x, p.y, z))

@@ -71,6 +71,19 @@ frames and plain typeset name are interpretations. The rest of the block
 remains simplified. No photo, film poster, texture from the reference,
 logo or interior is included.
 
+[Manoel Lemos's street-facing photo, 27 September 2008](https://www.flickr.com/photos/37022807@N00/2893584770/)
+shows the pale **REGAL THEATRE** letters spanning two open sections of
+the parapet, between a continuous sill and coping. The later IIC plate
+shows losses in the same band. The game models the legible 2008 reading,
+not its present condition. The [HCC's 108th minutes, item 3](https://hccdelhi.in/Upload/Link%20Page/Minutes%20of%20Meetings/903737209121484.pdf#page=5)
+separately identifies the cornices as heritage fabric; it gives no
+letter dimensions. The two apertures are open through the mesh, with
+original opaque strokes and open counters, not photographs or a type decal.
+The fitted 4.50 m openings, 0.64 m letters and 0.24 m depth are game
+proportions in the existing portico frame, not measurements of the building.
+No new door, walk, roof access, posters, flag or surrounding roof towers are
+included. The older screenshot above predates this parapet detail.
+
 The [small point supplement](../data/connaught-place/regal.json), mapped
 coordinates in the [walk](../godot/regal_walk.gd), [frontage](../godot/regal_portico.gd)
 and [fixture](../godot/tests/regal_walk.gd) are **© OpenStreetMap contributors,
@@ -83,18 +96,21 @@ its own disposable profile. The first walks from spawn using the normal
 controller and W input. The second takes a B Block errand first.
 
 ```sh
-XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 60 --path godot \
-  --script res://tests/regal_walk.gd
+XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 15 --path godot \
+  --script res://tests/regal_facade.gd
 XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 60 --path godot \
   --script res://tests/regal_walk.gd -- --check-regal-guide --palika-errand
 ```
 
-Look for `REGAL_RETURN_OK` and `REGAL_GUIDE_OK`. The stop is about 600.35 m
-from spawn (484.85 m to the wheel view). The full test, including 19
-deliberate contacts and the return to B, covers roughly 1,216 m. It checks
-6,602 side rays, both locked destinations, the pocket map, ordinary E
-input and the absence of new saves. Geometry adds 612 paving/edge and
-6,010 frontage triangles in two static meshes, plus one name label.
+Look for `REGAL_PARAPET_SOLID_AND_VOID_OK`, `REGAL_PARAPET_REACHED_EYE_OK`
+and `REGAL_RETURN_OK` in the first check, and `REGAL_GUIDE_OK` in the
+second. The stop is about 600.35 m from spawn (484.85 m to the wheel view).
+The full test, including 18 deliberate contacts and the return to B,
+covers about 1,214 m. It checks 6,602 side rays, the locked destinations,
+the pocket map, ordinary E input and the absence of new saves. The
+frontage uses 6,626 triangles within the existing static mesh and keeps
+the existing lower name label. The letter and opening rays use the
+reached player camera; they do not render or verify a new screenshot.
 There is no new A* grid, animation, model download or trigger.
 
 The image above is the unedited `arrival.webp` from the normal player
