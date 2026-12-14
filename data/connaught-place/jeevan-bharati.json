@@ -1,0 +1,47 @@
+{
+  "attribution": "© OpenStreetMap contributors, ODbL 1.0",
+  "license": "https://www.openstreetmap.org/copyright",
+  "origin_lon_lat": [
+    77.2167,
+    28.6314
+  ],
+  "units": "projected metres, X east / Z south",
+  "existing_ring_features": {
+    "building": {
+      "id": "way/352733869",
+      "version": 5,
+      "tags": {
+        "name": "Jeevan Bharti",
+        "building": "commercial",
+        "building:levels": "14",
+        "roof:shape": "flat"
+      },
+      "front_vertices": [
+        0,
+        1
+      ]
+    },
+    "sidewalk": {
+      "id": "way/1233744938",
+      "version": 5,
+      "first_segment": [
+        27,
+        28
+      ],
+      "last_vertex": 32
+    },
+    "excluded_crossing": {
+      "id": "way/1234918823"
+    },
+    "excluded_tunnel": {
+      "id": "way/778204102"
+    }
+  },
+  "documentary_source": {
+    "name": "Charles Correa Foundation",
+    "url": "https://charlescorreafoundation.org/2022/03/12/jeevan-bharati/",
+    "display_name": "Jeevan Bharati",
+    "level_count_in_text": 12
+  },
+  "scope": "Zero-based vertices in ring-excerpt.json. The mapped tag and design account disagree on levels. Neither is a measured height. The walk and stop are game geometry on the existing sidewalk, not directions to the building."
+}

@@ -197,3 +197,10 @@ path. It probes the clipped boundary and checks floor contact throughout the
 377.42 m gate-to-gate portion. Look for `DILLI_TEST_PALIKA_OK`.
 
 ![Prototype approximation of the terrace garden skylight](../../docs/screenshots/palika-terrace-skylight.webp)
+
+### Jeevan Bharati viewpoint
+
+The free [outdoor sidewalk extension](../../docs/jeevan-bharati.md) continues
+from Regal along the same OSM footway. [The separate name and source
+supplement](jeevan-bharati.json) preserves the source level-count difference.
+The original ring excerpt, terrace data and meshes remain unchanged.

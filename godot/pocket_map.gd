@@ -307,10 +307,11 @@ func _draw_plan() -> void:
 		_trace([Walks.COMMON[-1]] + Walks.WEST, WEST_INK)
 		if not _spur.is_empty():
 			# Spur points to the player's stop, never to the fenced grounds.
-			_trace(Overlook.PATH + Overlook.Regal.LINE, WEST_INK)
-			_paper.draw_circle(_project(Overlook.Regal.VISTA), 3.1, WEST_INK, true, -1.0, true)
-			_paper.draw_circle(_project(Overlook.VIEW), 3.9, PAPER)
-			_paper.draw_circle(_project(Overlook.VIEW), 2.7, WEST_INK, false, 1.6, true)
+			_trace(Overlook.PATH + Overlook.Regal.FULL, WEST_INK)
+			_paper.draw_circle(_project(Overlook.Regal.LIC), 3.1, WEST_INK, true, -1.0, true)
+			for stop: Vector2 in [Overlook.VIEW, Overlook.Regal.VISTA]:
+				_paper.draw_circle(_project(stop), 3.9, PAPER)
+				_paper.draw_circle(_project(stop), 2.7, WEST_INK, false, 1.6, true)
 	_paper.draw_rect(area.grow(-0.5), Color("8d978d"), false, 1.0)
 
 func _trace(points: Array, ink: Color) -> void:
@@ -443,8 +444,8 @@ func _walk_key(x: float, end: float, y: float) -> void:
 	var east := "D · E north" if _tight else "D Block · E north"
 	var west := "F plaza via west"
 	if not _spur.is_empty():
-		west = "F · Charkha · Regal" if _tight else "F plaza · Charkha · Regal"
-	var start := "Free from B"
+		west = "F · Charkha · Regal · LIC" if _tight else "F plaza · Charkha · Regal · LIC"
+	var start := "B · Free" if _tight and not _spur.is_empty() else "Free from B"
 	var chip := 12.0 if _tight else 19.0
 	var font := get_theme_default_font()
 	var widths := PackedFloat32Array()

@@ -1,7 +1,8 @@
 extends "res://palika_stone.gd"
 ## Ground-level walk on the Palika side of Outer Circle. Not a crossing.
 ## X east, Z south, metres. Map geometry © OpenStreetMap contributors,
-## ODbL 1.0; reconstructed widening and source limits: docs/regal-outer-circle.md.
+## ODbL 1.0; reconstructed widening and source limits: docs/regal-outer-circle.md
+## and docs/jeevan-bharati.md.
 const HALF := 0.78
 const END_PAD := 1.05
 const VISTA := Vector2(64.095690, 47.831665)
@@ -17,17 +18,32 @@ const LINE := [
 	Vector2(26.22, 4.63), Vector2(26.47, 5.52), Vector2(28.47, 8.78), VISTA
 ]
 
+# Follow the same sidewalk through vertices 28..31; the cap sits at
+# vertex 32. This player stop is before the cap, not at the building.
+const LIC := Vector2(118.704987, 99.915336)
+const FULL := LINE + [
+	Vector2(108.54, 96.55), Vector2(111.39, 99.42),
+	Vector2(113.55, 100.73), Vector2(116.08, 100.80), LIC
+]
+
+# The sidewalk crosses X = cut again south of the original walkable
+# area. Project both sides onto the old wall; HALF is perpendicular.
+static func slot(cut: float) -> Vector2:
+	var axis := VISTA.direction_to(FULL[LINE.size()])
+	var z := VISTA.y + (cut - VISTA.x) * axis.y / axis.x
+	return Vector2(z - HALF / axis.x, z + HALF / axis.x)
+
 # Join the sides at bisectors. A single strip between each pair of joints
 # keeps the arm of the path closed even at a sharply changing heading.
 static func sides(mouth: PackedVector2Array) -> Array[PackedVector2Array]:
 	var road := PackedVector2Array([mouth[1]])
 	var bank := PackedVector2Array([mouth[2]])
-	for i in range(1, LINE.size()):
-		var p: Vector2 = LINE[i]
-		var before: Vector2 = LINE[i-1].direction_to(p)
+	for i in range(1, FULL.size()):
+		var p: Vector2 = FULL[i]
+		var before: Vector2 = FULL[i-1].direction_to(p)
 		var after := before
-		if i + 1 < LINE.size():
-			after = p.direction_to(LINE[i+1])
+		if i + 1 < FULL.size():
+			after = p.direction_to(FULL[i+1])
 		else:
 			p += before * END_PAD
 		var tangent := (before + after).normalized()
@@ -103,15 +119,15 @@ static func home(p: Vector2, joint: PackedVector2Array) -> PackedVector2Array:
 		return path
 	var best := INF
 	var corner := 0
-	for i in range(1, LINE.size()):
-		var close := Geometry2D.get_closest_point_to_segment(p, LINE[i-1], LINE[i])
+	for i in range(1, FULL.size()):
+		var close := Geometry2D.get_closest_point_to_segment(p, FULL[i-1], FULL[i])
 		var gap := p.distance_squared_to(close)
 		if gap < best:
 			best = gap
 			corner = i-1
 	for i in range(corner, -1, -1):
-		if path[-1].distance_to(LINE[i]) > 0.01:
-			path.append(LINE[i])
+		if path[-1].distance_to(FULL[i]) > 0.01:
+			path.append(FULL[i])
 	return path
 
 static func clear_of_sides(p: Vector2, q: Vector2, rim: PackedVector2Array) -> bool:

@@ -52,11 +52,17 @@ func _check_shell() -> void:
 			clearance = minf(clearance, p.distance_to(Geometry2D.get_closest_point_to_segment(p, RR2[i], RR2[i+1])) - 4.875)
 	_require(clearance > 0.52, "Entered the inferred lane")
 	# At most 5 cm between probes, including the Outer Circle arm. Check
-	# the two retained wall pieces on their full spans, not just near spawn.
+	# the three retained wall pieces on their full spans, not just near spawn.
 	var boundary := PackedVector2Array([Vector2(Overlook.CUT, -359.49936)])
 	boundary.append_array(Overlook.Regal.outline(rim))
+	# Check the previously solid section up to and beyond each end
+	# of the second slot. Its lateral boundaries are already above.
+	boundary.append(Vector2(Overlook.CUT, 72.323374))
+	var slot := boundary.size() - 1
+	boundary.append(Vector2(Overlook.CUT, 74.638058))
 	boundary.append(Vector2(Overlook.CUT, 157.72))
 	for i in boundary.size() - 1:
+		if i == slot: continue
 		var a := boundary[i]
 		var b := boundary[i+1]
 		var steps := ceili(a.distance_to(b) / 0.05)

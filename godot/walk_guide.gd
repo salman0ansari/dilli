@@ -115,7 +115,7 @@ func _start() -> void:
 		# Anything wholly outside the original grid may be discarded by
 		# rasterisation. Keep nearby obstacles for the return path,
 		# excluding only the fitted spur's own enclosing edges.
-		if spur and collider.get_parent() != spur and t.origin.x - half.length() <= Overlook.REJOIN.x:
+		if spur and collider.get_parent() != spur and t.origin.x - half.length() <= Overlook.Regal.LIC.x + 2.0:
 			_spur_props.append(Grid.Box.new(Vector2(t.origin.x, t.origin.z), Vector2(t.basis.x.x, t.basis.x.z).normalized(), Vector2(half.x, half.z)))
 		boxes.append(Vector2(t.origin.x, t.origin.z))
 		boxes.append(Vector2(t.basis.x.x, t.basis.x.z).normalized())
@@ -165,6 +165,11 @@ func _ready_to_plan() -> bool:
 func pending() -> bool:
 	return _thread.is_started()
 
+# The south end returns east of the west cut but stays isolated from
+# the main grid. Choose the spur by its actual rim, not by longitude.
+func _on_spur(p: Vector2) -> bool:
+	return not _spur_rim.is_empty() and Geometry2D.is_point_in_polygon(p, _spur_rim)
+
 func _plan(p: Vector2, goal: Vector2) -> void:
 	plan_count += 1
 	_cursor = 1
@@ -173,7 +178,7 @@ func _plan(p: Vector2, goal: Vector2) -> void:
 	_last_access = _model.access
 	# Keep the original graph and gates. Retrace the curved spur to
 	# its straight reach before asking the grid for the rest of the job.
-	if p.x < Overlook.CUT and not _spur_rim.is_empty() and Geometry2D.is_point_in_polygon(p, _spur_rim):
+	if _on_spur(p):
 		var back := Overlook.Regal.home(p, Overlook.outline())
 		_path = _model.route(Overlook.REJOIN, goal)
 		for i in range(back.size()-1, -1, -1):
@@ -208,7 +213,7 @@ func hint(p: Vector2, goal: Vector2, park_open: bool, metro_open: bool, terrace_
 	while _cursor < _path.size() - 1 and p.distance_to(_path[_cursor]) < 0.72:
 		if p.distance_to(_path[_cursor]) > 0.08:
 			var ahead := _path[_cursor+1]
-			if p.x < Overlook.CUT and not _spur_rim.is_empty() and ahead.x <= Overlook.REJOIN.x:
+			if _on_spur(p) and (ahead == Overlook.REJOIN or _on_spur(ahead)):
 				if not Overlook.Regal.clear_of_sides(p, ahead, _spur_rim) or not _model._connector(p, ahead, _spur_props):
 					break
 			elif not _model.line(p, ahead, false):

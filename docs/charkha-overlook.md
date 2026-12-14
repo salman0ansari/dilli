@@ -4,7 +4,8 @@ Take the **purple fork on the left** of the in-game map. It starts on the
 same walk from B Block as [F plaza](f-block.md), then branches west near
 the south-west corner of the park. At the **open circle** on the purple line,
 turn south-west to face the steel wheel. Hold **M** to see where you are.
-The line now continues round the corner to [the Regal view](regal-outer-circle.md).
+The line continues round the corner to [the Regal view](regal-outer-circle.md)
+and on to the [Jeevan Bharati viewpoint](jeevan-bharati.md).
 
 ![Dilli's free public-side overlook: the Charkha beyond the fence, the free purple branch and three locked destinations. The museum cannot be entered.](screenshots/charkha-overlook.webp)
 

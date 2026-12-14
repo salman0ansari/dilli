@@ -131,8 +131,8 @@ func _visit() -> bool:
 		_require(not Geometry2D.is_point_in_polygon(p, m._outline_game), "Advertised an entrance")
 	_hold(false)
 	_interact()
-	for edge: Vector2 in [limits[0][-1], (limits[0][-1]+limits[1][-1])*0.5, limits[1][-1]]:
-		if not await _contact(Regal.VISTA, edge): return false
+	for side in limits:
+		if not await _contact(Regal.VISTA, side[CENTRE.size()-1]): return false
 	for i in range(CENTRE.size()-2, -1, -1):
 		var p := _at(CENTRE[i])
 		if not await _walk([CENTRE[i]]): return false
@@ -147,7 +147,7 @@ func _visit() -> bool:
 	if failure == 0: print("REGAL_RETURN_OK metres=", walked, " return=", _position())
 	return failure == 0
 
-func _guidance() -> bool:
+func _guidance(first := Vector2(28.47, 8.78), minimum := 8) -> bool:
 	var guide = street.missions.walking
 	var goal: Vector2 = street.missions.stops[street.missions.state.next.stop]
 	var old := FileAccess.get_sha256(SAVE)
@@ -155,7 +155,7 @@ func _guidance() -> bool:
 	while guide.pending():
 		await process_frame
 		hint = guide.hint(_position(), goal, false, false)
-	if not _require(hint.get("at") == _at(CENTRE[-2]), "First leg didn't turn back along Outer Circle"): return false
+	if not _require(hint.get("at") == first, "First leg didn't turn back along Outer Circle"): return false
 	var park: Vector2 = street.missions.stops["central-park.path"]
 	if not _require(guide.hint(_position(), park, false, false).is_empty(), "Routed to locked park"): return false
 	for offpath: Vector2 in [Regal.PIN, Vector2(41.20,-2.08), Vector2(16.87,11.38), Vector2(22.85,-9.44), Vector2(26.67,-14.87), Vector2(68.77,-16.41)]:
@@ -164,16 +164,16 @@ func _guidance() -> bool:
 	var turns := 0
 	# Do not use the known route to go home. Follow only the live hints
 	# using the player controller, until the mainland grid takes over.
-	while _position().x < Overlook.CUT + 1.0:
+	while Geometry2D.is_point_in_polygon(_position(), outline):
 		hint = guide.hint(_position(), goal, false, false)
-		if not _require(not hint.is_empty() and hint.metres < previous and turns < 18, "Lost off-grid advice at %s" % _position()): return false
+		if not _require(not hint.is_empty() and hint.metres < previous and turns < 23, "Lost off-grid advice at %s" % _position()): return false
 		var to: Vector2 = hint.at
 		if not _require(Regal.clear_of_sides(_position(), to, outline), "Advice cut the corner"): return false
 		previous = hint.metres
 		if not await _walk([[to.x, to.y]]): return false
 		turns += 1
 	var next: Dictionary = guide.hint(_position(), goal, false, false)
-	_require(not next.is_empty() and next.metres < previous and turns >= 8, "No handoff to original guide")
+	_require(not next.is_empty() and next.metres < previous and turns >= minimum, "No handoff to original guide")
 	_require(not old.is_empty() and FileAccess.get_sha256(SAVE) == old and not FileAccess.file_exists(SAVE+".palika-v1"), "Changed saved job")
 	_require(not _is_open("central-park") and not _is_open("rajiv-chowk"), "Detour changed access")
 	if failure == 0: print("REGAL_GUIDE_OK legs=", turns, " rejoin=", _position(), " next=", next.at)
@@ -210,5 +210,5 @@ func _check_mesh() -> void:
 				distance = minf(distance, _lane(Vector2(p.x, p.z)))
 				if not _require(absf(q.x) <= 11.08 and q.y >= -0.001 and q.y < 14.7 and q.z <= 1.73 and q.z >= -6.0, "Projection out of range"): return
 		counts.append(count)
-	_require(counts[0] == 612 and counts[1] < 8000 and distance > 2.50, "Mesh budget or road clearance")
+	_require(counts[0] == 852 and counts[1] < 8000 and distance > 2.50, "Mesh budget or road clearance")
 	print("REGAL_MESH paving=", counts[0], " facade=", counts[1], " lane_clearance=", distance)

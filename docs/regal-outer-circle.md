@@ -4,7 +4,9 @@ From B Block, hold **M** and follow the purple line west. The little
 open circle is the [Charkha overlook](charkha-overlook.md). Keep going
 along the paved strip, round the bend with the terrace on your left,
 then look right at the solid dot. You'll see the two arches across the
-road. Turn back along the same pavement.
+road. Turn back along the same pavement, or continue to the free
+[Jeevan Bharati viewpoint](jeevan-bharati.md). Its filled dot replaces
+the Regal stop's filled dot; Regal is now an open circle.
 
 ![Ordinary first-person view of the fitted Regal Cinema frontage across Outer Circle](screenshots/regal-outer-circle.webp)
 

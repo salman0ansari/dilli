@@ -42,11 +42,13 @@ func install(street: Node3D, data: Dictionary) -> bool:
 	var root := StaticBody3D.new()
 	root.name = "CharkhaOverlook"
 	var rim := outline()
-	# Keep the original side at both ends of the short slot, with the same
-	# depth and absolute limits. Preserve both old sides; the end cap alone
-	# gives way to the continued walk. No side outlet to the step paths.
+	# The same sidewalk crosses the west cut twice. Keep all three
+	# remaining spans. The second slot is enclosed on BOTH sides of
+	# the cut and has no connection to the southern terrace.
+	var slot := Regal.slot(CUT)
 	_span(root, Vector2(CUT, data.bounds[1]), rim[0])
-	_span(root, rim[-1], Vector2(CUT, data.bounds[3]))
+	_span(root, rim[-1], Vector2(CUT, slot.x))
+	_span(root, Vector2(CUT, slot.y), Vector2(CUT, data.bounds[3]))
 	for i: int in [0, 2]:
 		_span(root, rim[i], rim[i + 1], 0.07)
 	var along := SOURCE.direction_to(STEP_TURN)
