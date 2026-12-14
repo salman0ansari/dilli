@@ -31,7 +31,10 @@ func install(street: Node3D, exterior: Node3D, data: Dictionary, materials: Dict
 				or not building.holes.is_empty() or building.outer.size() != 4: return
 		plots[building.id] = building.outer
 	if plots.size() != 2: return
-	var lowered := Roofs.fitted(district.mesh as ArrayMesh)
+	# Only the existing hash-checked street may show the LIC skyline.
+	# Missing or unrecognised imports keep the generic tower.
+	var show_lic := street.has_node("CharkhaOverlook")
+	var lowered := Roofs.fitted(district.mesh as ArrayMesh, show_lic)
 	if not lowered: return
 	var zinc := StandardMaterial3D.new()
 	zinc.vertex_color_use_as_albedo = true
@@ -61,7 +64,11 @@ func install(street: Node3D, exterior: Node3D, data: Dictionary, materials: Dict
 		layer.commit(details.mesh)
 	# Both mesh copies and the fitted art are complete before touching the
 	# scene. The stock resource and all existing StaticBody3Ds stay intact.
+	var skyline: MeshInstance3D
+	if show_lic:
+		skyline = preload("res://jeevan_bharati.gd").new().build(materials)
 	district.mesh = lowered
+	if skyline != null: street.add_child(skyline)
 	street.add_child(details)
 
 func _part(layer: SurfaceTool, tint: Color, at: Vector3, size: Vector3, basis := Basis.IDENTITY) -> void:

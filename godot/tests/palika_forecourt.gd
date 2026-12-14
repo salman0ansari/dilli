@@ -7,11 +7,17 @@ const RIGHT := Vector2(264.80, 5.94)
 const NW := [Vector2(225.63,-2.67), Vector2(228.92,-1.80), Vector2(228.15,1.13), Vector2(224.85,0.27)]
 const NE := [Vector2(250.73,5.13), Vector2(253.91,6.05), Vector2(253.22,8.46), Vector2(250.03,7.53)]
 
+const LIC := [
+	Vector2(122.75,176.44), Vector2(231.45,213.52), Vector2(227.69,224.56),
+	Vector2(225.94,229.84), Vector2(218.88,227.49), Vector2(210.64,224.79),
+	Vector2(181.72,232.56), Vector2(173.66,229.62), Vector2(156.55,231.89),
+	Vector2(156.53,231.82), Vector2(148.47,228.87), Vector2(109.46,215.94)
+]
 const RoofPatch := preload("res://palika_roofs.gd")
 
 # Independent of the runtime's exact packed-index list: decide which words
-# are allowed to move solely from eight XZ corners and the old roof height.
-func _check_surface(old: Dictionary, current: Dictionary, expected: int) -> bool:
+# are allowed to move solely from XZ corners and original elevations.
+func _check_surface(old: Dictionary, current: Dictionary, expected: int, tower_expected: int) -> bool:
 	if not _require(old.keys() == current.keys(), "Different surface schema"): return false
 	for key in old:
 		if key != "vertex_data" or expected == 0:
@@ -23,25 +29,29 @@ func _check_surface(old: Dictionary, current: Dictionary, expected: int) -> bool
 	if not _require(raw.size() == changed.size(), "Reallocated vertices"): return false
 	var found := {}
 	var corners := NW + NE
+	if tower_expected: corners.append_array(LIC)
+	var tower_words := 0
 	var labels := {}
 	for j: int in old.vertex_count:
 		var off := 8*j
 		var x := bound.position.x + bound.size.x*raw.decode_u16(off)/65535.0
-		if x < 224.8 or x > 253.97: continue
+		if x < 109.4 or x > 253.97: continue
 		var z := bound.position.z + bound.size.z*raw.decode_u16(off+4)/65535.0
-		if z < -2.73 or z > 8.52: continue
+		if z < -2.73 or (z > 8.52 and z < 176.39) or z > 232.61: continue
 		var point := Vector2(x,z)
 		for i in corners.size():
 			if point.distance_to(corners[i]) > 0.04: continue
-			labels[j] = int(i >= 4)
+			var tower := i >= 8
+			labels[j] = 2 if tower else int(i >= 4)
 			var y := bound.position.y + bound.size.y*raw.decode_u16(off+2)/65535.0
-			if absf(y-8.4) < 0.002:
+			if absf(y-(47.15 if tower else 8.4)) < 0.002:
+				if tower: tower_words += 1
 				var adjusted := bound.position.y + bound.size.y*changed.decode_u16(off+2)/65535.0
-				if not _require(absf(adjusted - 2.45) < 0.001, "Wrong height"): return false
+				if not _require(absf(adjusted - (7.80 if tower else 2.45)) < 0.001, "Wrong height"): return false
 				found[j] = true
 				changed.encode_u16(off+2, raw.decode_u16(off+2))
 			break
-	if not _require(found.size() == expected and raw == changed, "Changed anything but the old roof height"): return false
+	if not _require(found.size() == expected + tower_expected and tower_words == tower_expected and raw == changed, "Changed anything but the old roof height"): return false
 	# No shared triangle can pull down a neighbour, even in coarser LODs.
 	var levels: Array = [old.index_data]
 	for level in old.lods:
@@ -60,7 +70,7 @@ func _check_surface(old: Dictionary, current: Dictionary, expected: int) -> bool
 	print("FORECOURT_HEIGHT words=",found.size()," triangles_by_level=",affected)
 	return true
 
-func _compare_stock(stock: ArrayMesh, adjusted: ArrayMesh, shadow: bool) -> bool:
+func _compare_stock(stock: ArrayMesh, adjusted: ArrayMesh, shadow: bool, tower_enabled := true) -> bool:
 	if not _require(stock != adjusted and adjusted.get_surface_count() == 15, "Shared or incomplete mesh"): return false
 	var original: Array = stock.get("_surfaces")
 	var current: Array = adjusted.get("_surfaces")
@@ -68,7 +78,11 @@ func _compare_stock(stock: ArrayMesh, adjusted: ArrayMesh, shadow: bool) -> bool
 		var expected := 0
 		if i == 1: expected = 10 if shadow else 16
 		if i == 3: expected = 8
-		if not _check_surface(original[i], current[i], expected): return false
+		var tower := 0
+		if tower_enabled:
+			if i == 1: tower = 15 if shadow else 24
+			if i == 3: tower = 12
+		if not _check_surface(original[i], current[i], expected, tower): return false
 	return true
 
 func _check_rejection(original: ArrayMesh) -> void:
@@ -82,13 +96,37 @@ func _check_rejection(original: ArrayMesh) -> void:
 	stale.set("_surfaces",parts)
 	stale.shadow_mesh = original.shadow_mesh
 	var before: Array = stale.shadow_mesh.get("_surfaces")
-	_require(RoofPatch.fitted(stale) == null, "Fitted changed colour buffer")
+	_require(RoofPatch.fitted(stale) == null and RoofPatch.fitted(stale, true) == null, "Fitted changed colour buffer")
 	_require(stale.get("_surfaces") == parts and stale.shadow_mesh.get("_surfaces") == before, "Partial write")
 	var good := original.duplicate() as ArrayMesh
 	good.shadow_mesh = stale
-	_require(RoofPatch.fitted(good) == null, "Fitted changed shadow")
+	_require(RoofPatch.fitted(good) == null and RoofPatch.fitted(good, true) == null, "Fitted changed shadow")
 	_require(good.get("_surfaces") == original.get("_surfaces"), "Damaged good colour buffer")
+	_require(RoofPatch.fitted(null, true) == null and RoofPatch.fitted(ArrayMesh.new(), true) == null, "Fitted missing district")
+	# Run the same installer with a real compatible map and a stale mesh.
+	# The old resource must remain bound with no second silhouette.
+	var shell := Node3D.new()
+	for name in ["CharkhaOverlook", "PalikaBazarExterior"]:
+		var marker := Node3D.new()
+		marker.name = name
+		shell.add_child(marker)
+	var block := MeshInstance3D.new()
+	block.name = "District"
+	block.mesh = stale
+	shell.add_child(block)
+	root.add_child(shell)
+	preload("res://palika_forecourt.gd").new().install(shell, shell, street.mapped_data, {})
+	_require(block.mesh == stale and not shell.has_node("JeevanBharati") and not shell.has_node("PalikaForecourt"), "Stale model changed")
 	print("FORECOURT_REJECTION_OK")
+	# The kiosk fit can still run when the skyline is not enabled.
+	shell.get_node("CharkhaOverlook").free()
+	block.mesh = original
+	preload("res://palika_forecourt.gd").new().install(shell, shell, street.mapped_data, {})
+	if _require(shell.has_node("PalikaForecourt") and not shell.has_node("JeevanBharati"), "Disabled tower fitted"):
+		var kiosk := block.mesh as ArrayMesh
+		if _compare_stock(original, kiosk, false, false) and _compare_stock(original.shadow_mesh, kiosk.shadow_mesh, true, false):
+			print("FORECOURT_DISABLED_OK")
+	shell.free()
 
 func _review() -> void:
 	super._review()

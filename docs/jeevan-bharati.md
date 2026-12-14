@@ -9,6 +9,12 @@ Look across the road, then walk back the way you came. No errand is needed.
 tunnel and grounds stay beyond the boundary. This is neither a current
 access report nor a route for crossing traffic.
 
+![First-person view from the end of the free sidewalk across Outer Circle](screenshots/jeevan-bharati.webp)
+
+[Same pose, pocket map open](screenshots/jeevan-map.webp). The blue arrow
+marks the stop, not the building. This capture uses the default free-roam
+garden option. With `--palika-errand` the separate terrace area starts locked.
+
 ## The second seam
 
 - The same [mapped sidewalk](https://www.openstreetmap.org/way/1233744938/history/5)
@@ -39,7 +45,33 @@ twelve storeys; [OSM way 352733869 v5](https://www.openstreetmap.org/way/3527338
 spells the name **Jeevan Bharti** and records fourteen levels. They
 disagree. Neither is a measured height. The midpoint of the existing
 114.85 m face between vertices 0 and 1 is about 111.57 m from the stop.
-The base game uses a generic, estimated mass, not a surveyed reconstruction.
+
+## An outdoor proxy, not a replica
+
+The foundation's design account informed the two glazed wings, masonry
+end supports, single middle support and 98 m pergola. The footprint's
+long face fixes the bearing. The raised decks, apparent storeys,
+red masonry, folds in the glazing, wing depths, gaps and skyline are
+original interpretations. The stock 47.15 m height was estimated from
+the level tag and bounds the model, not the real building. The central
+gap is visual only. There is no interior, copied photo, brand mark,
+new collision or entrance.
+
+The [proxy](../godot/jeevan_bharati.gd) adds **5,472 triangles** in three
+material batches. The [existing import adapter](../godot/palika_roofs.gd)
+checks the pinned Godot version and compressed plaster, concrete and
+shadow surfaces before changing any live resource. It reuses the
+forecourt's private mesh copy. Only **36 visible and 27 shadow**
+height words specific to this building move, lowering the underlying
+mass to a 7.8 m plinth. All indices, materials, LODs and collision
+bodies stay intact. A missing or incompatible import leaves the stock
+mass alone.
+
+The forecourt test independently locates allowed changes by original
+coordinates and heights, verifies no triangle reaches a neighbour,
+rejects missing and altered imports, and verifies that with the
+silhouette disabled the complete stock tower remains unchanged,
+shadows included.
 
 [Ring features](../data/connaught-place/ring-excerpt.json),
 [name supplement](../data/connaught-place/jeevan-bharati.json) and
@@ -67,3 +99,25 @@ side rays, the map, E interaction, still-locked zones and absent saves.
 The second check accepts an errand before the detour and follows only
 the live hints back to the existing grid, checking the save hash. Look
 for `JEEVAN_GUIDE_OK`.
+
+The companion tests verify the visual-only fit and the unchanged walk:
+
+```sh
+XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 60 --path godot \
+  --script res://tests/palika_forecourt.gd -- --palika-errand
+XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 60 --path godot \
+  --script res://tests/lic_proxy.gd -- --palika-errand
+```
+
+Both images are direct first-person captures with Godot 4.7.2, Forward+,
+software Vulkan at 1440 × 900. The capture walked the normal route with
+60 Hz physics and 15 update frames per simulated second. This is not a
+performance measurement. Use a disposable profile and an empty capture folder:
+
+```sh
+out="$(mktemp -d)"
+DILLI_SIGNS_OUTPUT="$out" XDG_DATA_HOME="$(mktemp -d)" godot --path godot \
+  --display-driver x11 --resolution 1440x900 --rendering-method forward_plus \
+  --rendering-driver vulkan --disable-render-loop --fixed-fps 15 \
+  --script res://tests/lic_proxy.gd
+```

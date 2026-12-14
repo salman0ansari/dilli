@@ -1,5 +1,5 @@
 extends RefCounted
-## Godot 4.7.2 import adapter, not a map edit. The original twenty triangles
+## Godot 4.7.2 import adapter, not a map edit. The original kiosk triangles
 ## span two colour batches. The other thirteen, every LOD and the original
 ## collision rings must stay intact. docs/palika-forecourt.md
 const ENGINE := "ed1daf0bf001b61586d9930840f2f1394092c079"
@@ -18,6 +18,17 @@ const SHADOW := {
 		[10236,10237,10238,10239,10240,10241,10242,10243]]
 }
 
+# Optional Jeevan Bharati plinth. Only when both visual layers can be
+# fitted together. Same immutable import, same two surface digests.
+const LIC_VISIBLE := {
+	1: [13,15,17,19,21,23,25,27,605,607,609,611,613,615,617,619,621,623,625,627,629,631,3847,3849],
+	3: [1242,1243,1244,1245,1246,1247,1248,1249,1250,1251,1252,1253]
+}
+const LIC_SHADOW := {
+	1: [9,11,13,15,17,348,350,352,354,356,358,360,362,2519,2521],
+	3: LIC_VISIBLE[3]
+}
+
 # Packed positions, material attributes, indices, all LOD levels, bounds and
 # format. Do not hash Material object IDs; the existing handles are retained.
 static func _digest(surface: Dictionary) -> String:
@@ -30,7 +41,7 @@ static func _digest(surface: Dictionary) -> String:
 	hash.update(var_to_bytes(fields))
 	return hash.finish().hex_encode()
 
-static func _copy(original: ArrayMesh, plan: Dictionary) -> ArrayMesh:
+static func _copy(original: ArrayMesh, plan: Dictionary, tower: Dictionary) -> ArrayMesh:
 	if not original or original.get_surface_count() != 15 or original.get_blend_shape_count(): return null
 	# The engine's storage representation keeps shadow indices and LODs
 	# that would be lost by rebuilding from public high-level triangle arrays.
@@ -48,6 +59,12 @@ static func _copy(original: ArrayMesh, plan: Dictionary) -> ArrayMesh:
 			var at := index * 8 + 2
 			if vertices.decode_u16(at) != 7821: return null
 			vertices.encode_u16(at, y)
+		if tower.has(i):
+			var deck := roundi((7.80 - bounds.position.y) * 65535.0 / bounds.size.y)
+			for index: int in tower[i]:
+				var off := index * 8 + 2
+				if vertices.decode_u16(off) != 43776: return null
+				vertices.encode_u16(off, deck)
 		row.vertex_data = vertices
 		parts[i] = row
 	var result := ArrayMesh.new()
@@ -57,15 +74,15 @@ static func _copy(original: ArrayMesh, plan: Dictionary) -> ArrayMesh:
 	result.resource_name = original.resource_name
 	return result
 
-static func fitted(mesh: ArrayMesh) -> ArrayMesh:
+static func fitted(mesh: ArrayMesh, include_tower := false) -> ArrayMesh:
 	if Engine.get_version_info().hash != ENGINE or not mesh or not mesh.shadow_mesh: return null
 	if mesh.get_surface_count() != 15: return null
 	for i: int in [1, 3]:
 		var material := mesh.surface_get_material(i)
 		if not material or material.resource_name != ("plaster" if i == 1 else "concrete"): return null
-	var shadow := _copy(mesh.shadow_mesh, SHADOW)
+	var shadow := _copy(mesh.shadow_mesh, SHADOW, LIC_SHADOW if include_tower else {})
 	if not shadow: return null
-	var visible := _copy(mesh, VISIBLE)
+	var visible := _copy(mesh, VISIBLE, LIC_VISIBLE if include_tower else {})
 	if not visible: return null
 	visible.shadow_mesh = shadow
 	return visible

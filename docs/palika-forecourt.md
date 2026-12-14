@@ -49,8 +49,10 @@ The mesh adds no collision bodies; the original solid outlines still apply.
 [The import adapter](../godot/palika_roofs.gd) is deliberately limited to the
 official Godot 4.7.2 build and matching compressed mesh layout. It checks
 the affected plaster and concrete surfaces, including their shadow copies,
-before swapping in a private mesh. It changes 24 visible and 18 shadow
-height words, preserving all index buffers, LODs and material references.
+before swapping in a private mesh. The kiosks account for 24 visible and 18 shadow height words. The
+[LIC silhouette](jeevan-bharati.md) uses another 36 visible and 27 shadow
+height words on the same verified meshes. All index buffers, LODs and
+material references stay intact.
 This costs a mesh copy at load, not a per-frame rebuild. Unrecognised imports
 keep the original blocks and shadows. No source map or GLB edits are needed.
 
