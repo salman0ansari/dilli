@@ -4,6 +4,7 @@ extends "res://palika_stone.gd"
 ## X east, Z south (metres). © OpenStreetMap contributors, ODbL 1.0.
 ## See docs/charkha-overlook.md for node and fence versions and fit limits.
 const Regal := preload("res://regal_walk.gd")
+const MiddleCircle := preload("res://middle_circle_loop.gd")
 const CUT := 87.49456787109375
 const SOURCE := Vector2(106.49, -49.93) # way/1233744938, nodes 17 → 18
 const STEP_TURN := Vector2(59.87, -27.44)
@@ -46,7 +47,19 @@ func install(street: Node3D, data: Dictionary) -> bool:
 	# remaining spans. The second slot is enclosed on BOTH sides of
 	# the cut and has no connection to the southern terrace.
 	var slot := Regal.slot(CUT)
-	_span(root, Vector2(CUT, data.bounds[1]), rim[0])
+	var first := Vector2(CUT, data.bounds[1])
+	if OS.get_cmdline_user_args().has("--middle-circle"):
+		var loop := MiddleCircle.new()
+		if loop.prepare(data, street.mapped_surfaces):
+			# Only the two fitted sidewalk gaps; retain the wall
+			# between them and all of the original south-side limits.
+			_span(root, first, Vector2(CUT, loop.north.x))
+			_span(root, Vector2(CUT, loop.north.y), Vector2(CUT, loop.south.x))
+			first = Vector2(CUT, loop.south.y)
+			street.add_child(loop)
+		else:
+			loop.free()
+	_span(root, first, rim[0])
 	_span(root, rim[-1], Vector2(CUT, slot.x))
 	_span(root, Vector2(CUT, slot.y), Vector2(CUT, data.bounds[3]))
 	for i: int in [0, 2]:

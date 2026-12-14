@@ -3,6 +3,8 @@ extends Control
 ## Geometry is prepared once, and the marker layer sleeps when closed.
 const Handbill = preload("res://handbill.gd")
 const Overlook := preload("res://charkha_overlook.gd")
+const MiddleCircle := preload("res://middle_circle_loop.gd")
+const MIDDLE_INK := Color("226776")
 const Walks := preload("res://pocket_walks.gd")
 const EAST_INK := Color("006a59")
 const WEST_INK := Color("854274")
@@ -31,6 +33,7 @@ var _blocks: Array[PackedVector2Array] = []
 var _has_terrace := false
 var _notch := PackedVector2Array()
 var _spur := PackedVector2Array()
+var _middle: MiddleCircle
 var _outline_game := PackedVector2Array()
 var _terrace_state := ""
 var _bill_at := NO_POINT
@@ -105,6 +108,7 @@ func attach(data: Dictionary, body: CharacterBody3D, jobs: Node3D) -> void:
 	_places.append(_jobs.stops.get("central-park.path", NO_POINT))
 	_places.append(_point(data.get("approaches", {}).get(GATE, {}).get("at")))
 	_read_terrace(data)
+	_middle = body.get_parent().get_node_or_null("MiddleCircleLoop") as MiddleCircle
 	_places.append(flag)
 
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -312,6 +316,12 @@ func _draw_plan() -> void:
 			for stop: Vector2 in [Overlook.VIEW, Overlook.Regal.VISTA]:
 				_paper.draw_circle(_project(stop), 3.9, PAPER)
 				_paper.draw_circle(_project(stop), 2.7, WEST_INK, false, 1.6, true)
+	if is_instance_valid(_middle):
+		_trace(MiddleCircle.LINE, MIDDLE_INK)
+		var view := _project(MiddleCircle.G_VIEW)
+		_paper.draw_circle(view, 2.5, MIDDLE_INK, true, -1.0, true)
+		var font := get_theme_default_font()
+		_paper.draw_string(font, view + Vector2(6.0, 4.0), "G Block", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, INK)
 	_paper.draw_rect(area.grow(-0.5), Color("8d978d"), false, 1.0)
 
 func _trace(points: Array, ink: Color) -> void:
@@ -345,7 +355,26 @@ func _draw_limits(area: Rect2) -> void:
 		for p in _spur:
 			path.append(_project(p))
 		_paper.draw_colored_polygon(path, GROUND)
-	_paper.draw_polyline(line, MUTED, 1.4, true)
+	if is_instance_valid(_middle):
+		var tile := PackedVector2Array()
+		for p in _middle.outline:
+			tile.append(_project(p))
+		_paper.draw_colored_polygon(tile, GROUND)
+		# The loop encloses a blocked road area. Draw the two rims and
+		# the retained wall spans, never fill the loop's centre.
+		for rim in _middle.sides:
+			var local := PackedVector2Array()
+			for p in rim:
+				local.append(_project(p))
+			_paper.draw_polyline(local, MUTED, 1.4, true)
+		var cut := MiddleCircle.CUT
+		for span: Vector2 in [Vector2(_bounds.position.y, _middle.north.x),
+				Vector2(_middle.north.y, _middle.south.x),
+				Vector2(_middle.south.y, _outline_game[1].y)]:
+			_paper.draw_line(_project(Vector2(cut, span.x)), _project(Vector2(cut, span.y)), MUTED, 1.4, true)
+		_paper.draw_polyline(line.slice(1), MUTED, 1.4, true)
+	else:
+		_paper.draw_polyline(line, MUTED, 1.4, true)
 	if not _notch.is_empty() and _terrace_state in ["Locked", "Unavailable"]:
 		_paper.draw_dashed_line(_project(_notch[0]), _project(_notch[-1]), VERMILION, 2.0, 4.0)
 

@@ -3,6 +3,7 @@ extends RefCounted
 ## No graph, scene scan or worker is started until an accepted errand asks.
 const Overlook := preload("res://charkha_overlook.gd")
 const Grid := preload("res://walk_grid.gd")
+const MiddleCircle := preload("res://middle_circle_loop.gd")
 const MAX_REJOIN_POINTS := 512
 var _world: Node3D
 var _data: Dictionary
@@ -15,6 +16,8 @@ var _building := -1
 var _failed := -1
 var _watched: Array[Watch] = []
 var _spur_rim := PackedVector2Array()
+var _middle: MiddleCircle
+var _middle_props: Array[Grid.Box] = []
 var _spur_props: Array[Grid.Box] = []
 var _checked_frame := -100
 var _watch_cursor := 0
@@ -29,6 +32,7 @@ var _last_access := -1
 var _rejoin_model: Grid
 var _rejoin_generation := -1
 var _rejoin_goal := Vector2.INF
+var _rejoin_at := Vector2.INF
 var _rejoin_access := -1
 var _rejoin_tail := PackedVector2Array()
 var build_count := 0
@@ -97,6 +101,8 @@ func _start() -> void:
 		tree.node_removed.connect(_geometry_changed)
 	_watched.clear()
 	_spur_props.clear()
+	_middle_props.clear()
+	_middle = _world.get_node_or_null("MiddleCircleLoop") as MiddleCircle
 	var spur := _world.get_node_or_null("CharkhaOverlook")
 	_spur_rim = Overlook.Regal.outline(Overlook.outline()) if spur else PackedVector2Array()
 	_watch_cursor = 0
@@ -131,6 +137,11 @@ func _start() -> void:
 		# excluding only the fitted spur's own enclosing edges.
 		if spur and collider.get_parent() != spur and t.origin.x - half.length() <= Overlook.Regal.LIC.x + 2.0:
 			_spur_props.append(Grid.Box.new(Vector2(t.origin.x, t.origin.z), Vector2(t.basis.x.x, t.basis.x.z).normalized(), Vector2(half.x, half.z)))
+		if _middle:
+			var centre := Vector2(t.origin.x, t.origin.z)
+			var reach := half.length()
+			if Rect2(46.0, -273.0, 48.0, 215.0).grow(reach).has_point(centre):
+				_middle_props.append(Grid.Box.new(centre, Vector2(t.basis.x.x, t.basis.x.z).normalized(), Vector2(half.x, half.z)))
 		boxes.append(Vector2(t.origin.x, t.origin.z))
 		boxes.append(Vector2(t.basis.x.x, t.basis.x.z).normalized())
 		boxes.append(Vector2(half.x, half.z))
@@ -184,19 +195,45 @@ func pending() -> bool:
 func _on_spur(p: Vector2) -> bool:
 	return not _spur_rim.is_empty() and Geometry2D.is_point_in_polygon(p, _spur_rim)
 
-func _rejoin_route(goal: Vector2) -> PackedVector2Array:
+func _on_middle(p: Vector2) -> bool:
+	return is_instance_valid(_middle) and _middle.contains(p)
+
+func _middle_path(p: Vector2, goal: Vector2) -> PackedVector2Array:
+	var best := PackedVector2Array()
+	var shortest := INF
+	for arc in _middle.returns_from(p):
+		# Test the full physical corridor, including the retained piece of
+		# wall between the two slots, before choosing a path.
+		var length := 0.0
+		for i in range(1, arc.size()):
+			if not _model._connector(arc[i - 1], arc[i], _middle_props):
+				length = INF
+				break
+			length += arc[i - 1].distance_to(arc[i])
+		if length < shortest:
+			shortest = length
+			best = arc
+	if best.is_empty():
+		return best
+	var tail := _rejoin_route(goal, MiddleCircle.ANCHOR)
+	if tail.is_empty() or tail[0].distance_to(MiddleCircle.ANCHOR) > 0.005:
+		return PackedVector2Array()
+	return best + tail.slice(1)
+
+func _rejoin_route(goal: Vector2, handoff := Overlook.REJOIN) -> PackedVector2Array:
 	# The worker publishes a fresh grid after a geometry invalidation.
 	# Between publications its only mutable routing input is gate access.
 	if (_rejoin_model == _model and _rejoin_generation == _requested
-			and _rejoin_goal == goal and _rejoin_access == _model.access):
+			and _rejoin_goal == goal and _rejoin_at == handoff and _rejoin_access == _model.access):
 		return _rejoin_tail.duplicate()
 	_clear_rejoin()
-	var tail := _model.route(Overlook.REJOIN, goal)
+	var tail := _model.route(handoff, goal)
 	# Missing/degenerate routes and unusually large results are not cached.
 	if tail.size() >= 2 and tail.size() <= MAX_REJOIN_POINTS:
 		_rejoin_model = _model
 		_rejoin_generation = _requested
 		_rejoin_goal = goal
+		_rejoin_at = handoff
 		_rejoin_access = _model.access
 		_rejoin_tail = tail.duplicate()
 	return tail
@@ -209,7 +246,9 @@ func _plan(p: Vector2, goal: Vector2) -> void:
 	_last_access = _model.access
 	# Keep the original graph and gates. Retrace the curved spur to
 	# its straight reach before asking the grid for the rest of the job.
-	if _on_spur(p):
+	if _on_middle(p):
+		_path = _middle_path(p, goal)
+	elif _on_spur(p):
 		var back := Overlook.Regal.home(p, Overlook.outline())
 		_path = _rejoin_route(goal)
 		for i in range(back.size()-1, -1, -1):
@@ -225,6 +264,11 @@ func _plan(p: Vector2, goal: Vector2) -> void:
 	for i in range(_path.size() - 2, -1, -1):
 		_remaining[i] = _remaining[i + 1] + _path[i].distance_to(_path[i + 1])
 
+func _ordinary_leg(p: Vector2, ahead: Vector2) -> bool:
+	if _on_middle(p) or _on_middle(ahead):
+		return _model._connector(p, ahead, _middle_props)
+	return _model.line(p, ahead, false)
+
 func hint(p: Vector2, goal: Vector2, park_open: bool, metro_open: bool, terrace_open: bool = false) -> Dictionary:
 	if not p.is_finite() or not goal.is_finite() or not _ready_to_plan():
 		return {}
@@ -237,7 +281,7 @@ func hint(p: Vector2, goal: Vector2, park_open: bool, metro_open: bool, terrace_
 			_plan(p, goal)
 	elif p.distance_to(_last_pos) > 0.22:
 		var leg := Geometry2D.get_closest_point_to_segment(p, _path[_cursor - 1], _path[_cursor])
-		if leg.distance_to(p) > 1.15 or (leg.distance_to(p) > 0.10 and not _model.line(p, _path[_cursor], false)):
+		if leg.distance_to(p) > 1.15 or (leg.distance_to(p) > 0.10 and not _ordinary_leg(p, _path[_cursor])):
 			_plan(p, goal)
 		_last_pos = p
 	if _path.size() < 2:
@@ -248,7 +292,7 @@ func hint(p: Vector2, goal: Vector2, park_open: bool, metro_open: bool, terrace_
 			if _on_spur(p) and (ahead == Overlook.REJOIN or _on_spur(ahead)):
 				if not Overlook.Regal.clear_of_sides(p, ahead, _spur_rim) or not _model._connector(p, ahead, _spur_props):
 					break
-			elif not _model.line(p, ahead, false):
+			elif not _ordinary_leg(p, ahead):
 				break
 		_cursor += 1
 	var next := _path[_cursor]
