@@ -2,6 +2,7 @@ extends StaticBody3D
 ## Bounded Middle Circle exterior tile, west of the original playable area.
 ## Source and fitted dimensions: docs/middle-circle-loop.md.
 const Stone := preload("res://palika_stone.gd")
+const GFront := preload("res://g_block_facade.gd")
 const CUT := 87.49456787109375
 const FLOOR_CUT := CUT - 3.65
 const HALF := 0.78
@@ -129,7 +130,7 @@ func prepare(data: Dictionary, materials: Dictionary) -> bool:
 		batch.index()
 		batch.commit(mesh)
 	_place_mesh(mesh, "MiddleCirclePaving")
-	_frontage(materials)
+	add_child(GFront.new().build(materials.get("plaster")))
 	name = "MiddleCircleLoop"
 	return true
 
@@ -176,32 +177,6 @@ func _place_mesh(mesh: ArrayMesh, label: String) -> void:
 	display.name = label
 	display.mesh = mesh
 	add_child(display)
-
-func _frontage(materials: Dictionary) -> void:
-	# An original shallow, closed façade treatment on just one G Block
-	# face (way/611101894 v6, verts 21–22). Not a photo or entrance model.
-	var trim := _batch(materials.get("plaster"))
-	var glass := _batch(materials.get("glass"))
-	var mason := Stone.new()
-	var north_corner := Vector2(48.27, -143.37)
-	var south_corner := Vector2(49.95, -168.67)
-	var along := south_corner.direction_to(north_corner)
-	var outer := Vector2(along.y, -along.x)
-	var frame := Basis(Vector3.UP, -along.angle())
-	for bay in 6:
-		var at := south_corner.lerp(north_corner, (bay + 0.5) / 6.0)
-		for height: float in [1.75, 5.13, 8.35]:
-			mason._box(trim, Color("cec5b6"), _xyz(at + outer * 0.075, height),
-				Vector3(1.68, 1.94, 0.15), frame)
-			mason._box(glass, Color("3b4443"), _xyz(at + outer * 0.16, height + 0.04),
-				Vector3(1.35, 1.60, 0.025), frame)
-			mason._box(trim, Color("b3aa9c"), _xyz(at + outer * 0.18, height - 0.94),
-				Vector3(1.87, 0.13, 0.24), frame)
-	var mesh := ArrayMesh.new()
-	for batch: SurfaceTool in [trim, glass]:
-		batch.index()
-		batch.commit(mesh)
-	_place_mesh(mesh, "GBlockFittedExterior")
 
 func returns_from(p: Vector2) -> Array[PackedVector2Array]:
 	# Both arcs share the same mainland handoff. Check the actual player's
