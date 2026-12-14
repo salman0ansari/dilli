@@ -109,6 +109,28 @@ XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 15 --path godot \
 
 In the separate native attempt, software Vulkan (Forward+, llvmpipe)
 loaded the mapped scene but reached the wall deadline before capturing
-a frame. There is no validated screenshot for this slice. The approach
-from B, active-job guide around the loop, and packaged launcher remain
-separate checks.
+a frame. There is no validated screenshot for this slice. The active-job
+guide around the loop and the packaged launcher remain separate checks.
+
+## Arrival from the B Block spawn
+
+A separate check starts at the normal B Block spawn, uses W through the
+arcade and the west-side game apron, crosses the pinned Radial Road 3
+crossing, and stops at the already verified mainland handoff. It does not
+assign the player's position. The same reviewed Godot build and asset
+pair returned `DILLI_B_TO_MIDDLE_HANDOFF_OK` with:
+
+- Start (267.9319, −310.9745); reached (89.90566, −261.2867), within 0.04 m
+  of the handoff. Total actual movement: **222.784 m**.
+- **3,713 physics ticks** at 60 Hz, 61.883 simulated seconds,
+  10.293 traversal wall seconds, and 15.923 seconds for the entire process.
+- No planner build, save file, or change to the locked mainland gates.
+
+This is headless proof of an arrival, alongside the independently tested
+full circuit. It is not one uninterrupted run of both, nor a route for
+walking in live traffic. The native screenshot still has not been validated.
+
+```sh
+XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 15 --path godot \
+  --script res://tests/middle_circle_approach.gd -- --middle-circle --palika-errand
+```
